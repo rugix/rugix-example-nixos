@@ -3,12 +3,11 @@
 This repository builds a NixOS appliance whose operating system updates as a
 whole and whose workloads update independently as container apps.
 [Rugix](https://rugix.org) is an open-source tool suite for updating embedded
-Linux devices. Its device component,
-[Rugix Ctrl](https://rugix.org/docs/ctrl), installs both kinds of updates, and
-[Nexigon](https://nexigon.cloud) adds remote access and fleet-wide rollouts.
-One flake builds the factory disk image, full and delta system update bundles,
-and app bundles. A NixOS VM test boots the real factory image and walks
-through the whole update lifecycle.
+Linux devices. Its device component, [Rugix Ctrl](https://rugix.org/docs/ctrl),
+installs both kinds of updates, and [Nexigon](https://nexigon.cloud) adds
+remote access and fleet-wide rollouts. One flake builds the factory disk image,
+full and delta system update bundles, and app bundles. A NixOS VM test boots
+the real factory image and walks through the whole update lifecycle.
 
 > [!CAUTION]
 > This is an example, not a hardened product. Read the
@@ -29,8 +28,8 @@ through the whole update lifecycle.
   for Rugix Ctrl.
 - Pairing with Nexigon, then fleet-wide system and app updates and remote
   access to Rugix Admin and the app through Nexigon.
-- The same configuration for x86-64 and AArch64. The checks run on x86-64;
-  for AArch64, CI only evaluates the outputs.
+- The same configuration for x86-64 and AArch64. The AArch64 outputs are
+  evaluated but neither built nor tested.
 
 ## Architecture
 
@@ -73,10 +72,11 @@ in the initrd reads the variable and generates a mount unit, which mounts
 `/nix/store` of the new root. The initrd file systems require that unit.
 
 Selection fails closed. If the variable is missing, empty, or malformed, or if
-it names another entry, the generator logs an error to the console and generates no mount unit.
-The initrd then refuses to switch root and stops in emergency mode, which the
-headless profile turns into a reboot. The initrd never guesses a store, since a
-store from another version would not match the kernel and initrd that booted.
+it names another entry, the generator logs an error to the console and
+generates no mount unit. The initrd then refuses to switch root and stops in
+emergency mode, which the headless profile turns into a reboot. The initrd
+never guesses a store, since a store from another version would not match the
+kernel and initrd that booted.
 
 ### Updates, Trial Boots, and Commits
 
@@ -128,8 +128,8 @@ how often it has started, which makes generation switches visible.
 
 ## Run the Demo
 
-The demo needs x86-64 Linux with KVM and Nix with flakes enabled. On AArch64
-Linux, it builds but is untested.
+The demo needs x86-64 Linux with KVM and Nix with flakes enabled. Its AArch64
+variant is evaluated but neither built nor tested.
 
 ```console
 nix run github:rugix/rugix-example-nixos
@@ -153,11 +153,10 @@ forward_ports()
 appliance_shell()
 ```
 
-`boot_groups()` returns the active and the default boot group.
-`forward_ports()` makes Rugix Admin and the app, which listen only on the
-appliance's loopback interface, available at `http://127.0.0.1:7492/` and
-`http://127.0.0.1:8080/` on your machine. `appliance_shell()` opens a root
-shell on the appliance.
+`boot_groups()` returns the active and the default boot group. `forward_ports()`
+makes Rugix Admin and the app, which listen only on the appliance's loopback
+interface, available at `http://127.0.0.1:7492/` and `http://127.0.0.1:8080/`
+on your machine. `appliance_shell()` opens a root shell on the appliance.
 
 The demo keeps the disks of both machines in `/var/tmp` and removes them when
 it exits. The appliance's disk grows to a few GiB as it installs system
@@ -165,12 +164,15 @@ updates.
 
 ## Manage the Appliance With Nexigon
 
-This walkthrough pairs the demo appliance with Nexigon Hub, opens its web
+This walkthrough pairs a fresh demo appliance with Nexigon Hub, opens its web
 interfaces remotely, and updates its system and app from Nexigon. It needs a
 [Nexigon Cloud account](https://eu.nexigon.cloud/signup) and, for publishing
 releases, [Nexigon CLI](https://docs.nexigon.dev/cli/installation) with an
-organization API token. In the demo, the appliance reaches the internet
-through QEMU's user network, which the automated test leaves out.
+organization API token, and `jq`. In the demo, the appliance reaches the
+internet through QEMU's user network, which the automated test leaves out.
+
+If you followed the session above, exit the demo and run it again, so that
+the appliance runs the factory image. Then call only `start()`.
 
 ### Pair the Appliance
 
@@ -201,64 +203,88 @@ The agent exports Rugix Admin as `rugix-admin` and the example app as
 `python-web-server`. On the device's page in Nexigon Hub, choose
 **Generate URL** and select one of them.
 
-### Publish and Deploy a System Update
+### Publish Releases
 
-The demo appliance runs the test configuration, so publish the bundles of the
-test configuration. Build version 2:
+> [!WARNING]
+> The demo's system bundles contain the public test SSH key, which grants
+> root access. Never install them on real devices.
 
-```console
-nix build --out-link update-v2 .#checks.x86_64-linux.lifecycle.artifacts.update-v2
+The demo appliance runs the test configuration, whose system ID is
+`appliance-demo` instead of `appliance`. The agent installs the bundle that is
+named for the system ID and the architecture, here
+`appliance-demo-x86_64.rugixb`, so production appliances never request a demo
+bundle. In a clone of this repository, build the bundles of the test
+configuration:
+
+```shell
+for artifact in update-v2 update-v3-delta python-web-app-v1; do
+  nix build --out-link "$artifact" ".#checks.x86_64-linux.lifecycle.artifacts.$artifact"
+done
 ```
 
-A release of the system is a version of a package, here `appliance` in the
-repository `my-repo`. It needs the metadata `imageVersion` with the version
-and a locked tag with the same name. The agent installs the bundle named for
-the appliance's architecture, `update-x86_64.rugixb` or
-`update-aarch64.rugixb`, and verifies it against the hash in its
-`rugix.bundleHash` metadata:
+For an AArch64 appliance, build the `aarch64-linux` artifacts and replace
+`x86_64` with `aarch64` in the asset names below.
 
-```console
-nexigon-cli repositories packages create my-repo appliance
-nexigon-cli repositories versions create my-repo/appliance \
-    --tag 2,locked --metadata '{"imageVersion": "2"}'
-nexigon-cli repositories assets upload my-repo update-v2/update.rugixb
-hash=$(cat update-v2/update.rugixb-hash)
-nexigon-cli repositories versions assets add <version-id> <asset-id> \
-    update-x86_64.rugixb --metadata "{\"rugix\": {\"bundleHash\": \"$hash\"}}"
+The following commands publish the releases in a new repository `my-repo`.
+Each bundle becomes an asset of a version, with the hash that the agent passes
+to Rugix Ctrl in its `rugix.bundleHash` metadata:
+
+```shell
+attach() {
+  local version=$1 bundle=$2 name=$3 asset hash
+  asset=$(nexigon-cli repositories assets upload my-repo "$bundle" | jq -r .assetId)
+  hash=$(cat "$bundle-hash")
+  nexigon-cli repositories versions assets add "$version" "$asset" "$name" \
+    --metadata "{\"rugix\": {\"bundleHash\": \"$hash\"}}"
+}
+
+nexigon-cli repositories create "My Repository" --path-name my-repo
 ```
 
-The second command prints the version ID and the third the asset ID. For an
-AArch64 appliance, build the `aarch64-linux` check and name the bundle
-`update-aarch64.rugixb`, or attach both bundles to one release. Link the
-repository to the project under **Project Settings → Linked Repositories**.
-Then choose **Configure Updates** on the device's page, select the `appliance`
-package, pin version 2, and watch the appliance install it into the spare
-boot group, reboot, and commit. To roll out a release to a fleet, devices follow a
-tag, such as `stable`, which you move from one version to the next.
+A system release is a version of a package with the metadata `imageVersion`
+and a locked tag, both equal to the version of the image. Version 1 has no
+bundle. It lets the agent recognize the factory image. Version 3 carries the
+delta, which patches the version 2 payloads, so it names version 2 as its
+base. A device on another version then installs version 2 first.
 
-Version 3 works the same way, with the tag `3` and the `imageVersion` `3`.
-Publish `update-v3-delta` only to appliances
-that run version 2, since the delta patches the version 2 payloads. Other
-appliances fail to install it and keep their system. Publish the full
-`update-v3` for them.
+```shell
+nexigon-cli repositories packages create my-repo appliance-demo
+nexigon-cli repositories versions create my-repo/appliance-demo \
+  --tag 1,locked --metadata '{"imageVersion": "1"}'
+nexigon-cli repositories versions create my-repo/appliance-demo \
+  --tag 2,locked --metadata '{"imageVersion": "2"}'
+nexigon-cli repositories versions create my-repo/appliance-demo \
+  --tag 3,locked --metadata '{"imageVersion": "3"}' --base my-repo/appliance-demo/2
+attach my-repo/appliance-demo/2 update-v2/update.rugixb appliance-demo-x86_64.rugixb
+attach my-repo/appliance-demo/3 update-v3-delta/update.rugixb appliance-demo-x86_64.rugixb
+```
 
-### Publish and Deploy an App
+To let devices skip version 2, publish the full `update-v3` as version 3
+without a base instead.
 
 An app release is a version of a package of kind `rugix-app`, with a bundle
-named for each architecture:
+named for the app and the architecture:
 
-```console
-nix build --out-link app-v1 .#checks.x86_64-linux.lifecycle.artifacts.python-web-app-v1
+```shell
 nexigon-cli repositories packages create my-repo python-web-server --kind rugix-app
 nexigon-cli repositories versions create my-repo/python-web-server --tag 1.0.0,locked
-nexigon-cli repositories assets upload my-repo app-v1/python-web-server.rugixb
-hash=$(cat app-v1/python-web-server.rugixb-hash)
-nexigon-cli repositories versions assets add <version-id> <asset-id> \
-    python-web-server-x86_64.rugixb --metadata "{\"rugix\": {\"bundleHash\": \"$hash\"}}"
+attach my-repo/python-web-server/1.0.0 python-web-app-v1/python-web-server.rugixb \
+  python-web-server-x86_64.rugixb
 ```
 
-On the device's **Applications** tab, choose **Add Application**, select the
-package, and pin the version. The
+### Deploy the Releases
+
+In Nexigon Hub, link `my-repo` to the device's project under **Project
+Settings → Linked Repositories**. Then, on the device's page:
+
+1. Choose **Configure Updates**, select the `appliance-demo` package, and pin
+   version 3. The appliance installs version 2, reboots into it on trial, and
+   commits it once the agent reconnects. Then it installs version 3 likewise.
+2. On the **Applications** tab, choose **Add Application**, select the
+   `python-web-server` package, and pin version 1.0.0.
+
+To roll out a release to a fleet, let the devices follow a tag, such as
+`stable`, and move the tag from one version to the next. The
 [Nexigon documentation](https://docs.nexigon.dev) describes releases,
 deployments, and remote access in detail.
 
@@ -314,7 +340,10 @@ nix build .#image-v1 .#update-v3-delta .#python-web-app-v1
 The full bundles carry this file of their version as the `system` payload, and
 the delta bundle carries a patch of it. Each hash file contains the hash to
 pass to `rugix-ctrl update install --bundle-hash` or
-`rugix-ctrl apps install --bundle-hash`.
+`rugix-ctrl apps install --bundle-hash`. To publish a system bundle in Nexigon
+Hub, attach it to a version of the package `appliance` as
+`appliance-x86_64.rugixb` or `appliance-aarch64.rugixb`, as described for the
+demo in [Publish Releases](#publish-releases).
 
 Unsuffixed packages target the architecture of the build machine. Each package
 in the table also exists with an `-x86_64` and an `-aarch64` suffix, such as
@@ -323,6 +352,10 @@ packages natively for each platform, so building for the other architecture
 needs a native or remote builder of that architecture. On an Apple silicon Mac,
 the outputs are those of `aarch64-linux` and need a Linux builder, for example
 the `nix.linux-builder` of nix-darwin.
+
+Rugix Ctrl does not check the architecture of a bundle when it installs it.
+The Nexigon agent selects bundles by their asset names, but when you install a
+bundle by hand, use the one built for the device's architecture.
 
 ## Customize the Appliance
 
@@ -384,7 +417,9 @@ three options:
 
 - The production image has no SSH server and no way to log in. The SSH key in
   [`tests/lifecycle`](tests/lifecycle) is public and only the test image
-  accepts it.
+  accepts it. The demo's system bundles contain it, so never install them on
+  real devices. In Nexigon Hub, they have asset names that production
+  appliances never request.
 - Until the appliance is paired, the Nexigon provisioning endpoint listens on
   port 6947 of all IPv4 interfaces, and the firewall lets it through. Anyone
   who reaches it first can pair the appliance with their own Hub. A product
