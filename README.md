@@ -164,8 +164,8 @@ updates.
 
 ## Manage the Appliance With Nexigon
 
-This walkthrough pairs a fresh demo appliance with Nexigon Hub, opens its web
-interfaces remotely, and updates its system and app from Nexigon. It needs a
+This walkthrough pairs a fresh demo appliance with Nexigon Hub, updates its
+system and app from Nexigon, and opens its web interfaces remotely. It needs a
 [Nexigon Cloud account](https://eu.nexigon.cloud/signup) and, for publishing
 releases, [Nexigon CLI](https://docs.nexigon.dev/cli/installation) with an
 organization API token, and `jq`. In the demo, the appliance reaches the
@@ -196,12 +196,6 @@ stays on trial until you call `commit_system()`, so the next reboot falls
 back. A paired appliance falls back only if its trial boot never reaches
 Nexigon Hub and then reboots. The example has no watchdog that triggers this
 reboot; a product should add one.
-
-### Open Rugix Admin and the App Remotely
-
-The agent exports Rugix Admin as `rugix-admin` and the example app as
-`python-web-server`. On the device's page in Nexigon Hub, choose
-**Generate URL** and select one of them.
 
 ### Publish Releases
 
@@ -259,8 +253,10 @@ attach my-repo/appliance-demo/2 update-v2/update.rugixb appliance-demo-x86_64.ru
 attach my-repo/appliance-demo/3 update-v3-delta/update.rugixb appliance-demo-x86_64.rugixb
 ```
 
-To let devices skip version 2, publish the full `update-v3` as version 3
-without a base instead.
+To let devices skip version 2, publish the full bundle of version 3,
+`.#checks.x86_64-linux.lifecycle.artifacts.update-v3`, as version 3 without a
+base instead. The public `.#update-v3` is the production bundle, whose store
+payload does not fit the demo's smaller store partitions.
 
 An app release is a version of a package of kind `rugix-app`, with a bundle
 named for the app and the architecture:
@@ -284,7 +280,13 @@ Settings → Linked Repositories**. Then, on the device's page:
    `python-web-server` package, and pin version 1.0.0.
 
 To roll out a release to a fleet, let the devices follow a tag, such as
-`stable`, and move the tag from one version to the next. The
+`stable`, and move the tag from one version to the next.
+
+### Open Rugix Admin and the App Remotely
+
+The agent exports Rugix Admin as `rugix-admin` and, once the app runs, the app
+as `python-web-server`. On the device's page in Nexigon Hub, choose
+**Generate URL** and select one of them. The
 [Nexigon documentation](https://docs.nexigon.dev) describes releases,
 deployments, and remote access in detail.
 
