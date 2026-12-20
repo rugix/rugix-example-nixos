@@ -62,12 +62,14 @@ in
         "1-boot" = {
           contents = {
             "/EFI/BOOT/BOOT${lib.toUpper efiArch}.EFI".source =
-              "${pkgs.systemd}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
+              "${config.systemd.package}/lib/systemd/boot/efi/systemd-boot${efiArch}.efi";
             "/EFI/Linux/nixos-a.efi".source = uki;
             # The factory image boots group a until Rugix commits another default.
+            # Without the editor, nobody can change the kernel command line at boot.
             "/loader/loader.conf".source = pkgs.writeText "loader.conf" ''
               timeout ${toString cfg.bootMenuTimeout}
               default nixos-a.efi
+              editor no
             '';
           };
           repartConfig = {
@@ -134,8 +136,9 @@ in
         enable = true;
         contents."/etc/systemd/system-generators/store-slot-generator".source =
           lib.getExe storeSlotGenerator;
-        # Stops the boot if the generator mounted no store.
-        services.initrd-find-nixos-closure.unitConfig.AssertPathIsMountPoint = "/sysroot/nix/store";
+        # Without a store selected by the generator, the unit does not exist and
+        # the initrd stops in emergency mode.
+        targets.initrd-fs.requires = [ "sysroot-nix-store.mount" ];
       };
     };
 
