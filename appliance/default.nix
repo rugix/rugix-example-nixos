@@ -24,12 +24,6 @@
   };
   networking.hostName = "appliance";
 
-  appliance.layout = {
-    storeSlotSize = "2G";
-    rootSize = "5G";
-    bootMenuTimeout = 3;
-  };
-
   boot.kernelParams = [
     (if pkgs.stdenv.hostPlatform.isx86_64 then "console=ttyS0,115200" else "console=ttyAMA0,115200")
   ];

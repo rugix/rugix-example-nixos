@@ -37,7 +37,7 @@ in
   options.appliance.layout = {
     storeSlotSize = lib.mkOption {
       type = lib.types.str;
-      example = "2G";
+      default = "2G";
       description = ''
         Size of each Nix store partition, in systemd-repart syntax. Updates
         cannot resize partitions, so this bounds every future system closure.
@@ -46,13 +46,13 @@ in
 
     rootSize = lib.mkOption {
       type = lib.types.str;
-      example = "5G";
+      default = "5G";
       description = "Size of the persistent root partition, in systemd-repart syntax.";
     };
 
     bootMenuTimeout = lib.mkOption {
       type = lib.types.ints.unsigned;
-      example = 3;
+      default = 3;
       description = "Seconds systemd-boot shows its menu before booting the default entry.";
     };
   };

@@ -105,12 +105,27 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
+          testAppliance = (applianceFor system).extendModules {
+            modules = [ ./tests/lifecycle/appliance.nix ];
+          };
         in
         {
           slot-selection = pkgs.callPackage ./tests/slot-selection.nix {
             appliance = applianceFor system;
           };
+          lifecycle = pkgs.callPackage ./tests/lifecycle {
+            appliance = testAppliance;
+            artifacts = artifacts system testAppliance;
+          };
         }
       );
+
+      apps = forLinuxSystems (system: {
+        default = {
+          type = "app";
+          program = lib.getExe self.checks.${system}.lifecycle.demo;
+          meta.description = "Interactive demo of the appliance lifecycle";
+        };
+      });
     };
 }
