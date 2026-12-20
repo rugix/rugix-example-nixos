@@ -138,6 +138,9 @@ appliance_shell()
 `boot_groups()` returns the active and the default boot group, and
 `appliance_shell()` opens a root shell on the appliance.
 
+The demo keeps the disks of both machines in `/var/tmp` and removes them when
+it exits. The appliance's disk grows by about 1 GiB with every system update.
+
 ### Pair the Appliance With Nexigon
 
 Create a pairing key in Nexigon Hub, then run:

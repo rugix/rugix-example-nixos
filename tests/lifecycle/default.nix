@@ -78,9 +78,15 @@ testers.runNixOSTest (
     passthru.demo = writeShellApplication {
       name = "appliance-demo";
       text = ''
-        IPYTHONDIR=$(mktemp -d)
-        export IPYTHONDIR
-        trap 'rm -rf "$IPYTHONDIR"' EXIT
+        # The driver keeps machine state in XDG_RUNTIME_DIR, usually a small
+        # tmpfs, and the appliance's disk grows with every update. The path
+        # becomes part of the SSH host name of the VSOCK backdoor, which SSH
+        # lowercases, so it cannot come from mktemp.
+        XDG_RUNTIME_DIR=/var/tmp/rugix-example-nixos-$$
+        mkdir -m 0700 "$XDG_RUNTIME_DIR"
+        IPYTHONDIR=$XDG_RUNTIME_DIR/ipython
+        export XDG_RUNTIME_DIR IPYTHONDIR
+        trap 'rm -rf "$XDG_RUNTIME_DIR"' EXIT
         mkdir -p "$IPYTHONDIR/profile_default/startup"
         echo 'exec(driver.tests)' >"$IPYTHONDIR/profile_default/startup/demo.py"
         ${config.interactive.driver}/bin/nixos-test-driver "$@"

@@ -44,6 +44,10 @@
     source = ./ssh-key;
     mode = "0400";
   };
+  # OpenSSH rejects included config files that root does not own. The
+  # interactive driver shares the host's Nix store, whose owner depends on the
+  # host, so the server leaves out the VSOCK proxy config that it does not use.
+  programs.ssh.systemd-ssh-proxy.enable = false;
   programs.ssh.extraConfig = ''
     Host appliance
       User root
