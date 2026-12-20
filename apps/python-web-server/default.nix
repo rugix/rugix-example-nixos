@@ -63,7 +63,9 @@ mkComposeBundle {
         "-c"
         "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${toString port}/status', timeout=2)"
       ];
-      interval = "5s";
+      # Rugix waits for the first passing check, which runs one interval after
+      # the container starts, so a longer interval slows every installation.
+      interval = "10s";
       timeout = "3s";
       retries = 3;
       start_period = "30s";

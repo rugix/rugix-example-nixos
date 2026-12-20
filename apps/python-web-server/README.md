@@ -7,6 +7,10 @@ keeps growing across app updates, app rollbacks, and system updates.
 > [!CAUTION]
 > The server uses Python's `http.server`, which is not meant for production.
 > The app publishes its port only on the loopback interface of the device.
+> Docker Engine keeps other hosts in the same L2 segment from reaching such
+> ports only from version 28.0.0 on, as
+> [Port publishing](https://docs.docker.com/engine/network/port-publishing/#publishing-ports)
+> describes. The appliance runs Docker Engine 29.
 
 ## Endpoints
 
