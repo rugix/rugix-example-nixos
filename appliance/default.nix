@@ -19,13 +19,17 @@ in
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
   system.stateVersion = "26.05";
+  # Other variants of the system, such as the test configuration, override the
+  # ID, and the releases override the version.
   system.image = {
-    id = "appliance";
+    id = lib.mkDefault "appliance";
     version = lib.mkDefault "1";
   };
   networking.hostName = "appliance";
 
   boot.kernelParams = [ "console=${serialConsole},115200" ];
+  # The headless profile disables only the x86-64 serial console's login.
+  systemd.services."serial-getty@${serialConsole}".enable = false;
 
   # Nobody logs in to the appliance by design. NixOS otherwise refuses a
   # configuration without a way to log in.
@@ -48,16 +52,14 @@ in
     };
   };
 
-  systemd.services =
-    # Rugix Ctrl runs `docker` from its PATH, which the upstream units leave
-    # out. The Nexigon agent runs Rugix Ctrl for app deployments.
-    lib.genAttrs [ "rugix-ctrl-daemon" "rugix-apps-recover" "nexigon-agent" ] (_: {
-      path = [ config.virtualisation.docker.package ];
-    })
-    # The headless profile disables only the x86-64 serial console's login.
-    // {
-      "serial-getty@${serialConsole}".enable = false;
-    };
+  # Rugix Ctrl runs `docker` from its PATH for Docker Compose apps, also when
+  # the Nexigon agent runs it. The upstream modules of Rugix and the agent leave
+  # Docker out of their units; remove this once they add it themselves.
+  systemd.services = {
+    rugix-ctrl-daemon.path = [ config.virtualisation.docker.package ];
+    rugix-apps-recover.path = [ config.virtualisation.docker.package ];
+    nexigon-agent.path = [ config.virtualisation.docker.package ];
+  };
 
   services.rugix-admin.enable = true;
 
@@ -71,8 +73,9 @@ in
       integrations.rugix = {
         system-updates = {
           enabled = true;
-          # One release carries a bundle for each architecture.
-          asset = "update-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.rugixb";
+          # A release carries a bundle for each system variant and
+          # architecture, such as `appliance-x86_64.rugixb`.
+          asset = "${config.system.image.id}-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.rugixb";
           use-bundle-hash = true;
         };
         apps = {
