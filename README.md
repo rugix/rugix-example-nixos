@@ -17,9 +17,9 @@ walks through the whole update lifecycle.
 - Atomic A/B system updates with trial boots, automatic fallback, and
   explicit commits, built on a UEFI disk image with two read-only Nix store
   partitions and one persistent root partition.
-- Store selection in the initrd that fails closed: both boot groups boot the
-  same kernel image, and the initrd mounts the store that belongs to the boot
-  entry systemd-boot selected.
+- Store selection in the initrd that fails closed: the kernel image does not
+  depend on the boot group, and the initrd mounts the store that belongs to the
+  boot entry systemd-boot selected.
 - Full and delta system update bundles.
 - A container app built with `dockerTools` and packaged as a Rugix app, which
   updates and rolls back without losing its data.
@@ -33,21 +33,23 @@ walks through the whole update lifecycle.
 
 ### Disk Layout
 
-The factory image is a raw GPT disk image with four partitions:
+The appliance disk is a GPT disk with four partitions. The factory image is a
+raw image of this disk.
 
-| #   | Label         | Filesystem | Contents                                              |
-| --- | ------------- | ---------- | ----------------------------------------------------- |
-| 1   | `boot`        | vfat (ESP) | systemd-boot and one kernel image per boot group      |
-| 2   | `nix-store-a` | squashfs   | Read-only Nix store of boot group `a`                 |
-| 3   | `nix-store-b` | squashfs   | Read-only Nix store of boot group `b`, empty at first |
-| 4   | `root`        | ext4       | Persistent state of both boot groups                  |
+| #   | Label         | Filesystem | Contents                                                  |
+| --- | ------------- | ---------- | --------------------------------------------------------- |
+| 1   | `boot`        | vfat (ESP) | systemd-boot and the kernel image of each boot group      |
+| 2   | `nix-store-a` | squashfs   | Read-only Nix store of boot group `a`                     |
+| 3   | `nix-store-b` | squashfs   | Read-only Nix store of boot group `b`, written by updates |
+| 4   | `root`        | ext4       | Writable state shared by both boot groups                 |
 
 A boot group is one bootable system: a store partition and the kernel image
-that boots it. The store partitions have a fixed size, 2 GiB in production,
-because an update writes a new store into an existing partition. The root
-partition, 5 GiB in production, holds everything that changes at runtime:
-installed apps and their data, Docker images and volumes, Rugix state, and the
-device identity that the Nexigon agent receives when it pairs. `/` and `/boot` mount by partition label.
+that boots it. In the factory image, only group `a` is complete, and
+`nix-store-b` is empty. The store partitions have a fixed size, 2 GiB in
+production, because an update writes a new store into an existing partition.
+The root partition, 5 GiB in production, holds installed apps and their data,
+Docker images and volumes, Rugix state, and the device identity that the
+Nexigon agent receives when it pairs. `/` and `/boot` mount by partition label.
 
 The image layout follows the approach of Applicative Systems'
 [Nixcademy series on NixOS appliance images](https://nixcademy.com/posts/immutable-ab-system-partitions-with-nixos-for-ota-updates-with-systemd-sysupdate/).
@@ -57,15 +59,16 @@ The image layout follows the approach of Applicative Systems'
 A unified kernel image (UKI) bundles the kernel, the initrd, and the kernel
 command line into one EFI binary. The ESP holds the UKI of group `a` at
 `/EFI/Linux/nixos-a.efi` and that of group `b` at `/EFI/Linux/nixos-b.efi`.
-Both are the same binary, so the command line cannot name a store partition.
-Instead, systemd-boot records the entry it booted in the `LoaderEntrySelected`
-EFI variable. A systemd generator in the initrd reads the variable, mounts
+An update installs the UKI of a version into either path unchanged, so its
+command line cannot name a store partition. Instead, systemd-boot records the
+entry it booted in the `LoaderEntrySelected` EFI variable. A systemd generator
+in the initrd reads the variable and generates a mount unit, which mounts
 `nix-store-a` for `nixos-a.efi` or `nix-store-b` for `nixos-b.efi` read-only at
-`/nix/store` of the new root, and makes that mount a requirement of the initrd.
+`/nix/store` of the new root. The initrd file systems require that unit.
 
 Selection fails closed. If the variable is missing, empty, or names another
-entry, the generator prints an error to the console and mounts nothing. The
-initrd then refuses to switch root and stops in emergency mode, which the
+entry, the generator logs an error to the console and generates no mount unit.
+The initrd then refuses to switch root and stops in emergency mode, which the
 headless profile turns into a reboot. The initrd never guesses a store, since a
 store from another version would not match the kernel and initrd that booted.
 
@@ -74,10 +77,10 @@ store from another version would not match the kernel and initrd that booted.
 Rugix Ctrl manages the two boot groups `a` and `b`. Each group has a `system`
 slot, its store partition, and a `boot` slot, its UKI on the ESP. A system
 update bundle carries one payload per slot and installs into the spare group,
-the group that is not running. Rugix then boots the spare group once, through
-the one-shot entry of systemd-boot. Committing makes the new group the default.
-Until then, any reboot returns to the default group, so a system that fails to
-come up falls back on its own.
+the group that is not running. A trial reboot boots the spare group once,
+through the one-shot entry of systemd-boot. Committing makes the running group
+the default. Until then, the next reboot returns to the default group, so a
+version that does not work is one reboot away from the previous one.
 
 The factory image contains only the UKI of group `a`, and its `loader.conf`
 makes `nixos-a.efi` the default until Rugix records another one. The bundle
@@ -96,11 +99,10 @@ immutable.
 Both boot groups share the root partition, so apps, app data, Docker data,
 and the device identity survive app updates, app rollbacks, system updates,
 and fallbacks. A system fallback switches the store and the kernel but not the
-data. If a new version
-migrates state, for example a database schema, the previous version must still
-work with the migrated state after a fallback. For the same reason
-`system.stateVersion` stays at `26.05` across all versions: NixOS modules use it
-to keep the format of persistent state stable.
+data. If a new version migrates state, for example a database schema, the
+previous version must still work with the migrated state after a fallback. For
+the same reason `system.stateVersion` stays at `26.05` across all versions:
+NixOS modules use it to keep the format of persistent state stable.
 
 ### Container Apps
 
@@ -139,7 +141,8 @@ appliance_shell()
 `appliance_shell()` opens a root shell on the appliance.
 
 The demo keeps the disks of both machines in `/var/tmp` and removes them when
-it exits. The appliance's disk grows by about 1 GiB with every system update.
+it exits. The appliance's disk grows to a few GiB as it installs system
+updates.
 
 ### Pair the Appliance With Nexigon
 
@@ -158,9 +161,10 @@ automated test leaves out.
 
 Once the appliance is paired, the agent installs the system and app releases
 that you deploy in Nexigon Hub through Rugix Ctrl. It looks for system bundles
-named `update.rugixb` and verifies each bundle against the hash in its
-`rugix.bundleHash` metadata, so add the content of the `.rugixb-hash` file
-there when you upload a bundle. The
+named `update.rugixb` and passes the hash in the `rugix.bundleHash` metadata of
+a bundle to Rugix Ctrl, so add the content of the `.rugixb-hash` file there
+when you upload a bundle. Without the hash, Rugix Ctrl requires a signature and
+refuses these unsigned bundles. The
 [Nexigon documentation](https://docs.nexigon.dev) describes releases and
 deployments. Remote access exports Rugix Admin as `rugix-admin` and the example
 app as `python-web-server`.
@@ -171,7 +175,7 @@ app as `python-web-server`.
 nix flake check -L
 ```
 
-The checks need x86-64 or AArch64 Linux with KVM:
+The checks run on x86-64 and AArch64 Linux. `lifecycle` also needs KVM.
 
 - `formatting` runs the formatters and linters of `nix fmt`.
 - `slot-selection` runs the initrd generator against synthetic EFI variables:
@@ -182,7 +186,7 @@ The checks need x86-64 or AArch64 Linux with KVM:
   back the app. It then installs a full system update, falls back from an
   uncommitted trial boot, commits a second trial boot, and finally installs
   and commits the delta update. Every installation verifies the bundle hash.
-  The test script takes about four minutes.
+  The test script takes four to five minutes.
 
 To evaluate the outputs of all platforms without building them, run:
 
@@ -205,13 +209,14 @@ nix build .#image-v1 .#update-v3-delta .#python-web-app-v1
 | `python-web-app-v1` | App bundle, version 1.0.0                | `python-web-server.rugixb`, `python-web-server.rugixb-hash` |
 | `python-web-app-v2` | App bundle, version 2.0.0                | `python-web-server.rugixb`, `python-web-server.rugixb-hash` |
 
-`appliance_1.nix-store.raw` is the store partition on its own, the `system`
-payload of the bundles. Each hash file contains the hash to pass to
+`appliance_1.nix-store.raw` is the store partition of version 1 on its own.
+The full bundles carry this file of their version as the `system` payload, and
+the delta bundle carries a patch of it. Each hash file contains the hash to pass to
 `rugix-ctrl update install --bundle-hash` or `rugix-ctrl apps install
 --bundle-hash`.
 
-Unsuffixed outputs target the architecture of the build machine. Every output
-also exists with an `-x86_64` and an `-aarch64` suffix, such as
+Unsuffixed packages target the architecture of the build machine. Each package
+in the table also exists with an `-x86_64` and an `-aarch64` suffix, such as
 `image-v1-aarch64`. The Rugix, Rugix Admin, and Nexigon flakes build their
 packages natively for each platform, so building for the other architecture
 needs a native or remote builder of that architecture. On an Apple silicon Mac,
@@ -254,11 +259,11 @@ build bundles with `rugix.lib.mkBundle` as
 [`appliance/releases.nix`](appliance/releases.nix) does. The A/B layout has
 three options:
 
-| Option                             | Default | Purpose                             |
-| ---------------------------------- | ------- | ----------------------------------- |
-| `appliance.layout.storeSlotSize`   | `"2G"`  | Size of each store partition        |
-| `appliance.layout.rootSize`        | `"5G"`  | Size of the root partition          |
-| `appliance.layout.bootMenuTimeout` | `3`     | Seconds systemd-boot shows its menu |
+| Option                             | Default | Purpose                                                      |
+| ---------------------------------- | ------- | ------------------------------------------------------------ |
+| `appliance.layout.storeSlotSize`   | `"2G"`  | Size of each store partition                                 |
+| `appliance.layout.rootSize`        | `"5G"`  | Size of the root partition                                   |
+| `appliance.layout.bootMenuTimeout` | `3`     | Seconds systemd-boot shows its menu, `0` skips it by default |
 
 ## Code Map
 
@@ -281,11 +286,12 @@ three options:
   accepts it.
 - Until the appliance is paired, the Nexigon provisioning endpoint listens on
   port 6947 of all IPv4 interfaces, and the firewall lets it through. Anyone
-  who reaches it first can pair the appliance with their own Hub. A product should
-  restrict the port, for example to a service interface, or provision in the
-  factory.
-- Every installation verifies the bundle against its build-time hash, in the
-  test and through Nexigon. The hash proves integrity only if it reaches the
+  who reaches it first can pair the appliance with their own Hub. A product
+  should restrict the port, for example to a service interface, or provision
+  in the factory.
+- Every installation verifies the bundle against its build-time hash: the test
+  passes it to Rugix Ctrl, and so does the Nexigon agent from the bundle's
+  metadata. Without a hash, Rugix Ctrl refuses the unsigned bundles. The hash proves integrity only if it reaches the
   device through a trusted channel. The bundles are not signed; a product that
   distributes bundles another way should sign them.
 - The example app uses Python's development-grade `http.server` and publishes

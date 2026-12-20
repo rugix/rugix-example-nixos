@@ -1,8 +1,7 @@
-"""Appliance controls shared by the lifecycle test and the interactive demo.
+"""The test driver provides the `server` and `appliance` machines and `retry`.
 
-The test driver provides the `server` and `appliance` machines and `retry`. The
-Nix expression defines FACTORY_IMAGE, WEBROOT, and QEMU_IMG before this file.
-The server controls the appliance over SSH.
+The Nix expression defines FACTORY_IMAGE, WEBROOT, and QEMU_IMG before this
+file. The server controls the appliance over SSH.
 """
 
 import json
@@ -16,7 +15,6 @@ APP = "python-web-server"
 def start() -> None:
     """Start both machines, booting the appliance from a fresh factory image."""
     server.start()
-    # The overlay keeps the factory image in the Nix store unchanged.
     subprocess.run(
         [
             QEMU_IMG,
@@ -42,7 +40,6 @@ def run(command: str) -> str:
 
 
 def wait_for_appliance() -> None:
-    """Wait until the appliance accepts SSH and has finished booting."""
     server.wait_until_succeeds("ssh appliance true", timeout=300)
     run("systemctl is-system-running --wait")
 
@@ -52,7 +49,7 @@ def boot_id() -> str:
 
 
 def reboot(spare: bool = False) -> None:
-    """Reboot the appliance, into the spare boot group if requested."""
+    """Reboot the appliance and wait until it has booted again."""
     previous = boot_id()
     command = (
         "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
@@ -85,7 +82,7 @@ def commit_system() -> None:
 
 
 def bundle_source(name: str) -> str:
-    """Return the URL of a bundle on the server with its expected hash."""
+    """Return the `rugix-ctrl` arguments that install a bundle from the server."""
     bundle_hash = Path(WEBROOT, f"{name}.rugixb-hash").read_text().strip()
     return f"--bundle-hash {bundle_hash} http://server.test/{name}.rugixb"
 

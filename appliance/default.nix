@@ -1,5 +1,3 @@
-# Production configuration of the appliance. Every image and update bundle of
-# this example derives from it.
 {
   config,
   lib,
@@ -28,9 +26,8 @@
     (if pkgs.stdenv.hostPlatform.isx86_64 then "console=ttyS0,115200" else "console=ttyAMA0,115200")
   ];
 
-  # The appliance is headless: nobody logs in and nobody escalates privileges.
-  # NixOS refuses configurations without a way to log in, because on a
-  # workstation that is almost always a mistake. Here it is the point.
+  # Nobody logs in to the appliance by design. NixOS otherwise refuses a
+  # configuration without a way to log in.
   users.allowNoPasswordLogin = true;
   security.sudo.enable = false;
   system.disableInstallerTools = true;

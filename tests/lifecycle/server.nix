@@ -1,5 +1,3 @@
-# The appliance's network: DHCP and DNS, an HTTP server with the bundles, and
-# SSH access to the appliance for the test script.
 { webroot }:
 {
   networking.firewall = {

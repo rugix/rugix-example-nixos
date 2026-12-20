@@ -1,5 +1,3 @@
-# QEMU launcher for the appliance node.
-#
 # The node's own NixOS system never boots. The test script gives QEMU a
 # copy-on-write overlay of the factory image, which boots through UEFI without
 # any test instrumentation.

@@ -45,8 +45,7 @@
           modules = [ { nixpkgs.hostPlatform = system; } ];
         };
 
-      # Factory image, system bundles, and app bundles of an appliance
-      # configuration, packaged on `buildSystem`.
+      # Built on `buildSystem` for the platform of `appliance`.
       artifacts =
         buildSystem: appliance:
         let
@@ -99,7 +98,7 @@
           in
           artifacts buildSystem (applianceFor buildSystem) // lib.concatMapAttrs suffixed architectures
         )
-        # A Linux builder does the work; the outputs are the same.
+        # Building on macOS needs an aarch64-linux builder.
         // {
           aarch64-darwin = self.packages.aarch64-linux;
         };

@@ -1,7 +1,5 @@
-# Lifecycle test of the appliance, also the base of the interactive demo.
-#
-# The appliance boots its real factory image through UEFI, gets its network from
-# the server, and installs app and system bundles that the server hosts.
+# Boots the factory image through UEFI and walks it through app and system
+# updates, rollbacks, and fallbacks.
 {
   lib,
   testers,
@@ -57,8 +55,7 @@ testers.runNixOSTest (
 
     interactive = {
       sshBackdoor.enable = true;
-      # Pairing with Nexigon Hub needs the internet, which the QEMU user network
-      # provides.
+      # Internet access for pairing with Nexigon Hub.
       nodes.appliance.virtualisation.qemu.options = [ "-nic user,model=virtio" ];
       # Replaces the automated test script, which the submodule inherits.
       testScript = lib.mkForce (
@@ -74,7 +71,7 @@ testers.runNixOSTest (
     };
 
     # The interactive driver runs IPython startup files in the namespace of its
-    # REPL. The demo uses one to define its helpers there.
+    # REPL.
     passthru.demo = writeShellApplication {
       name = "appliance-demo";
       text = ''

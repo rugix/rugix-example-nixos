@@ -1,5 +1,3 @@
-# Rugix app bundle of the Python web server.
-#
 # Call with the target platform's package set and a `mkComposeBundle` built for
 # the build machine, as returned by `rugix.lib.mkComposeBundle`.
 {

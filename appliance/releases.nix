@@ -1,5 +1,3 @@
-# Factory image and system update bundles of an appliance configuration.
-#
 # The bundles are built with the build machine's package set, while the
 # payloads come from the appliance configuration for the target platform.
 {
@@ -13,7 +11,6 @@ let
   withVersion =
     version: appliance.extendModules { modules = [ { system.image.version = version; } ]; };
 
-  # One payload per boot group slot, named after the slot it is installed into.
   mkUpdate =
     system:
     let

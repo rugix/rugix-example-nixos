@@ -35,6 +35,7 @@ it needs Docker Compose 2.20 or later and claims TCP port 8080.
 
 ## Hardening
 
-The container runs read-only without privileges beyond `SETUID` and `SETGID`.
-The server needs them to drop from root to `nobody` after it has counted the
-start. It cannot gain new privileges and has only a small `/tmp` in memory.
+The container's root file system is read-only. The app keeps its persistent
+data at `/data` and uses a 16 MiB tmpfs at `/tmp`. The container keeps only the
+`SETUID` and `SETGID` capabilities, which the server needs to drop from root to
+`nobody` after it has counted the start, and it cannot gain new privileges.

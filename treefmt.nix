@@ -1,4 +1,3 @@
-# Formatters and linters behind `nix fmt` and the formatting check.
 {
   lib,
   treefmt,

@@ -1,7 +1,6 @@
 # Test-only changes to the production appliance.
 {
-  # Root login with the checked-in test key lets the test control the
-  # appliance. Never deploy this key.
+  # The checked-in key is public. Never deploy it.
   services.openssh.enable = true;
   users.users.root.openssh.authorizedKeys.keyFiles = [ ./ssh-key.pub ];
 

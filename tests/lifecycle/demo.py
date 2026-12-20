@@ -1,8 +1,7 @@
-"""Interactive additions for the demo.
+"""The Nix expression defines SSH, SSH_PROXY, and SSH_KEY before this file.
 
-The Nix expression defines SSH, SSH_PROXY, and SSH_KEY before this file. These
-functions reach the appliance through the driver's VSOCK backdoor, so they work
-independently of the server's SSH connection.
+These functions reach the appliance through the driver's VSOCK backdoor, so
+they work independently of the server's SSH connection.
 """
 
 import getpass
@@ -10,7 +9,6 @@ import tempfile
 
 
 def vsock_ssh(*command: str, **kwargs) -> subprocess.CompletedProcess:
-    """Run SSH to the appliance over VSOCK with the test key."""
     with tempfile.TemporaryDirectory() as directory:
         # SSH refuses keys that others can read, like the one in the Nix store.
         key = Path(directory, "key")

@@ -1,12 +1,6 @@
-# A/B disk layout with one read-only Nix store partition per boot group.
-#
-#   1  boot         vfat      systemd-boot and one UKI per boot group
-#   2  nix-store-a  squashfs  Nix store of boot group a
-#   3  nix-store-b  squashfs  Nix store of boot group b, empty in the factory image
-#   4  root         ext4      persistent state shared by both boot groups
-#
-# Both boot groups boot the same UKI. The initrd mounts the store partition that
-# belongs to the boot entry systemd-boot selected; see store-slot-generator.sh.
+# The UKI does not depend on the boot group it is installed into. The initrd
+# mounts the store partition that belongs to the boot entry systemd-boot
+# selected; see store-slot-generator.sh.
 {
   config,
   lib,
@@ -53,7 +47,10 @@ in
     bootMenuTimeout = lib.mkOption {
       type = lib.types.ints.unsigned;
       default = 3;
-      description = "Seconds systemd-boot shows its menu before booting the default entry.";
+      description = ''
+        Seconds systemd-boot shows its menu before booting the default entry.
+        With 0, systemd-boot boots right away unless a key is pressed.
+      '';
     };
   };
 
@@ -112,8 +109,7 @@ in
       };
     };
 
-    # A system update carries these files, keyed by the Rugix boot group slot
-    # they are installed into.
+    # Keyed by the boot group slot that each payload is installed into.
     system.build.updatePayloads = {
       system = "${config.system.build.image}/${config.image.baseName}.nix-store.raw";
       boot = uki;
@@ -138,8 +134,7 @@ in
         enable = true;
         contents."/etc/systemd/system-generators/store-slot-generator".source =
           lib.getExe storeSlotGenerator;
-        # Without a selected store, finding the system closure is the first step
-        # that fails. Asserting the mount here stops the boot right there.
+        # Stops the boot if the generator mounted no store.
         services.initrd-find-nixos-closure.unitConfig.AssertPathIsMountPoint = "/sysroot/nix/store";
       };
     };

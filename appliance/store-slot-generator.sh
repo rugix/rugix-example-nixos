@@ -1,9 +1,7 @@
-# Mounts the Nix store of the booted boot group at /sysroot/nix/store.
-#
 # systemd-boot records the entry it booted in the LoaderEntrySelected EFI
-# variable. Both boot groups boot the same UKI, so this entry is the only record
-# of which store partition belongs to the running system. A missing, empty, or
-# unknown entry produces no mount, which stops the boot.
+# variable. The UKI does not depend on the boot group, so this entry is the only
+# record of which store partition belongs to the running system. A missing,
+# empty, or unknown entry produces no mount, which stops the boot.
 
 normal_dir=$1
 efivars=${STORE_SLOT_EFIVARS:-/sys/firmware/efi/efivars}

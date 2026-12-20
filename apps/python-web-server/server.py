@@ -1,10 +1,3 @@
-"""Status page of the Python web server example app.
-
-Each start increments a counter in the persistent app data directory. The
-server then drops root privileges and serves the app version and start count,
-as HTML at `/` and as JSON at `/status`.
-"""
-
 import html
 import json
 import os
@@ -21,7 +14,6 @@ UNPRIVILEGED_ID = 65534
 
 
 def count_start() -> int:
-    """Increment the persistent start counter and return its new value."""
     counter = DATA_DIR / "start-count"
     try:
         count = int(counter.read_text()) + 1

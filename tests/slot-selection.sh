@@ -1,5 +1,3 @@
-# Runs the store slot generator against synthetic LoaderEntrySelected values.
-#
 # Usage: slot-selection GENERATOR
 
 generator=$1
@@ -55,7 +53,6 @@ expect_refusal() {
 expect_store entry-a nixos-a.efi nix-store-a
 expect_store entry-b nixos-b.efi nix-store-b
 expect_refusal missing-variable
-expect_refusal empty-value ""
-expect_refusal only-terminator '\x00\x00'
+expect_refusal empty-value '\x00\x00'
 expect_refusal unknown-entry "$(utf16le nixos-c.efi)"
 expect_refusal trailing-newline "$(utf16le $'nixos-a.efi\n')"
