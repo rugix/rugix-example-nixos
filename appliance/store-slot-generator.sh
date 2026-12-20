@@ -25,14 +25,14 @@ fi
 
 # The value follows a 4-byte attribute header and is a NUL-terminated UTF-16LE
 # string.
-units=$(od --endian=little -An -v -tu2 -j4 "$variable") ||
+code_units=$(od --endian=little -An -v -tu2 -j4 "$variable") ||
   fail "LoaderEntrySelected is unreadable"
 escaped=""
-for unit in $units; do
-  if ((unit == 0)); then
+for code_unit in $code_units; do
+  if ((code_unit == 0)); then
     break
   fi
-  printf -v escaped '%s\\u%04x' "$escaped" "$unit"
+  printf -v escaped '%s\\u%04x' "$escaped" "$code_unit"
 done
 printf -v entry '%b' "$escaped"
 

@@ -65,7 +65,7 @@ with subtest("A delta update installs into boot group a"):
     commit_system()
     expect_system("a", "a", "3")
 
-with subtest("The app and Nexigon provisioning survive all updates"):
+with subtest("The app and Nexigon provisioning work after all updates"):
     expect_app("2.0.0", generation=2, start_count=8)
     provisioning = json.loads(server.succeed("curl -sf http://appliance:6947/"))
     t.assertEqual(provisioning["status"], "ready")

@@ -12,13 +12,13 @@ let
     version: appliance.extendModules { modules = [ { system.image.version = version; } ]; };
 
   mkUpdate =
-    system:
+    configuration:
     let
-      inherit (system.config.system.build) updatePayloads;
+      inherit (configuration.config.system.build) updatePayloads;
     in
     mkBundle {
       name = "update";
-      inherit (system.config.system.image) version;
+      inherit (configuration.config.system.image) version;
       manifest = {
         update-type = "full";
         payloads = lib.mapAttrsToList (slot: _: {

@@ -47,9 +47,9 @@ expect_refusal() {
     echo "FAIL: $name: the generator succeeded" >&2
     exit 1
   fi
-  local units
-  units=$(ls -A "$scratch/$name/units")
-  if [[ -n $units ]]; then
+  local generated
+  generated=$(ls -A "$scratch/$name/units")
+  if [[ -n $generated ]]; then
     echo "FAIL: $name: the generator produced units" >&2
     exit 1
   fi

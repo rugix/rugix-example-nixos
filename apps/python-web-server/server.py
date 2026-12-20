@@ -25,11 +25,11 @@ def count_start() -> int:
         file.flush()
         os.fsync(file.fileno())
     os.replace(file.name, counter)
-    directory = os.open(DATA_DIR, os.O_RDONLY)
+    directory_fd = os.open(DATA_DIR, os.O_RDONLY)
     try:
-        os.fsync(directory)
+        os.fsync(directory_fd)
     finally:
-        os.close(directory)
+        os.close(directory_fd)
     return count
 
 

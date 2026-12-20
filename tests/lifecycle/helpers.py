@@ -10,7 +10,7 @@ import subprocess
 from pathlib import Path
 
 APP = "python-web-server"
-BOOT_ID = "cat /proc/sys/kernel/random/boot_id"
+BOOT_ID_COMMAND = "cat /proc/sys/kernel/random/boot_id"
 
 
 def start() -> None:
@@ -47,7 +47,7 @@ def wait_for_appliance() -> None:
 
 def reboot(spare: bool = False) -> None:
     """Reboot the appliance and wait until it has booted again."""
-    previous = run(BOOT_ID)
+    previous = run(BOOT_ID_COMMAND)
     command = (
         "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
     )
@@ -58,7 +58,7 @@ def reboot(spare: bool = False) -> None:
         raise RuntimeError(f"`{command}` failed with status {status}: {output}")
 
     def rebooted(_last_try: bool) -> bool:
-        status, output = server.execute(f"ssh appliance {BOOT_ID}")
+        status, output = server.execute(f"ssh appliance {BOOT_ID_COMMAND}")
         return status == 0 and output != previous
 
     retry(rebooted, timeout_seconds=300)
@@ -79,7 +79,7 @@ def commit_system() -> None:
     run("rugix-ctrl system commit")
 
 
-def bundle_source(name: str) -> str:
+def bundle_args(name: str) -> str:
     """Return the `rugix-ctrl` arguments that install a bundle from the server."""
     bundle_hash = Path(WEBROOT, f"{name}.rugixb-hash").read_text().strip()
     return f"--bundle-hash {bundle_hash} http://server.test/{name}.rugixb"
@@ -87,11 +87,11 @@ def bundle_source(name: str) -> str:
 
 def install_system_update(name: str) -> None:
     """Install a system bundle into the spare boot group without rebooting."""
-    run(f"rugix-ctrl update install --reboot no {bundle_source(name)}")
+    run(f"rugix-ctrl update install --reboot no {bundle_args(name)}")
 
 
 def install_app(name: str) -> None:
-    run(f"rugix-ctrl apps install {bundle_source(name)}")
+    run(f"rugix-ctrl apps install {bundle_args(name)}")
 
 
 def rollback_app() -> None:
