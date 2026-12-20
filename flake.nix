@@ -35,6 +35,9 @@
       };
       linuxSystems = lib.attrValues architectures;
       forLinuxSystems = lib.genAttrs linuxSystems;
+      forAllSystems = lib.genAttrs (linuxSystems ++ [ "aarch64-darwin" ]);
+
+      treefmtFor = system: nixpkgs.legacyPackages.${system}.callPackage ./treefmt.nix { };
 
       applianceFor =
         system:
@@ -56,7 +59,8 @@
               inherit version;
             };
         in
-        pkgs.callPackage ./appliance/releases.nix {
+        import ./appliance/releases.nix {
+          inherit (pkgs) lib runCommand;
           mkBundle = rugix.lib.mkBundle { inherit pkgs; };
           inherit (rugix.packages.${buildSystem}) rugix-bundler;
           inherit appliance;
@@ -93,8 +97,7 @@
                 artifacts buildSystem (applianceFor system)
               );
           in
-          artifacts buildSystem (applianceFor buildSystem)
-          // lib.concatMapAttrs suffixed architectures
+          artifacts buildSystem (applianceFor buildSystem) // lib.concatMapAttrs suffixed architectures
         )
         # A Linux builder does the work; the outputs are the same.
         // {
@@ -117,8 +120,11 @@
             appliance = testAppliance;
             artifacts = artifacts system testAppliance;
           };
+          formatting = (treefmtFor system).check self;
         }
       );
+
+      formatter = forAllSystems treefmtFor;
 
       apps = forLinuxSystems (system: {
         default = {

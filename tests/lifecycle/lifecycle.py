@@ -32,7 +32,9 @@ with subtest("App version 1 installs from its bundle without a default route"):
     t.assertEqual(run("ip route show default"), "")
     install_app("python-web-app-v1")
     expect_app("1.0.0", generation=1, start_count=1)
-    image = run(f"docker ps --filter label=com.docker.compose.project={APP} --format '{{{{.Image}}}}'")
+    image = run(
+        f"docker ps --filter label=com.docker.compose.project={APP} --format '{{{{.Image}}}}'"
+    )
     t.assertTrue(image.startswith(f"localhost/rugix-apps/{APP}/"), image)
 
 with subtest("App updates and rollbacks keep the app data"):

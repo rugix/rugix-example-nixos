@@ -54,12 +54,16 @@ def boot_id() -> str:
 def reboot(spare: bool = False) -> None:
     """Reboot the appliance, into the spare boot group if requested."""
     previous = boot_id()
-    command = "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
+    command = (
+        "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
+    )
     # The connection may close before SSH reports the command's status.
     server.execute(f"ssh appliance {shlex.quote(command)}")
 
     def rebooted(_last_try: bool) -> bool:
-        status, output = server.execute("ssh appliance cat /proc/sys/kernel/random/boot_id")
+        status, output = server.execute(
+            "ssh appliance cat /proc/sys/kernel/random/boot_id"
+        )
         return status == 0 and output.strip() != previous
 
     retry(rebooted, timeout_seconds=300)
