@@ -63,11 +63,10 @@ mkComposeBundle {
         "-c"
         "import urllib.request; urllib.request.urlopen('http://127.0.0.1:${toString port}/status', timeout=2)"
       ];
-      interval = "30s";
+      interval = "5s";
       timeout = "3s";
       retries = 3;
       start_period = "30s";
-      start_interval = "1s";
     };
   };
   components = [ component ];
