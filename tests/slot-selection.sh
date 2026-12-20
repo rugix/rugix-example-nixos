@@ -4,15 +4,19 @@ generator=$1
 scratch=$(mktemp -d)
 trap 'rm -rf "$scratch"' EXIT
 
-# Runs the generator with a LoaderEntrySelected variable whose UTF-16LE value is
+# Creates a case with a LoaderEntrySelected variable whose UTF-16LE value is
 # given as raw bytes, or without the variable if no bytes are given.
-run_generator() {
+new_case() {
   local case_dir=$scratch/$1
   mkdir -p "$case_dir/efivars" "$case_dir/units"
   if (($# > 1)); then
     printf '\x07\x00\x00\x00%b' "$2" \
       >"$case_dir/efivars/LoaderEntrySelected-4a67b082-0a4c-41cf-b6c7-440b29bb8c4f"
   fi
+}
+
+run_generator() {
+  local case_dir=$scratch/$1
   STORE_SLOT_EFIVARS=$case_dir/efivars "$generator" "$case_dir/units" 2>"$case_dir/stderr"
 }
 
@@ -26,7 +30,8 @@ utf16le() {
 
 expect_store() {
   local name=$1 entry=$2 partition=$3
-  run_generator "$name" "$(utf16le "$entry")"
+  new_case "$name" "$(utf16le "$entry")"
+  run_generator "$name"
   local units=$scratch/$name/units
   grep -qx "What=/dev/disk/by-partlabel/$partition" "$units/sysroot-nix-store.mount"
   grep -qx "Where=/sysroot/nix/store" "$units/sysroot-nix-store.mount"
@@ -37,12 +42,14 @@ expect_store() {
 
 expect_refusal() {
   local name=$1
-  shift
-  if run_generator "$name" "$@"; then
+  new_case "$@"
+  if run_generator "$name"; then
     echo "FAIL: $name: the generator succeeded" >&2
     exit 1
   fi
-  if [[ -n $(ls -A "$scratch/$name/units") ]]; then
+  local units
+  units=$(ls -A "$scratch/$name/units")
+  if [[ -n $units ]]; then
     echo "FAIL: $name: the generator produced units" >&2
     exit 1
   fi

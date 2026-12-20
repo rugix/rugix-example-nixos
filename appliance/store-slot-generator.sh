@@ -25,7 +25,8 @@ fi
 
 # The value follows a 4-byte attribute header and is a NUL-terminated UTF-16LE
 # string.
-units=$(od --endian=little -An -v -tu2 -j4 "$variable")
+units=$(od --endian=little -An -v -tu2 -j4 "$variable") ||
+  fail "LoaderEntrySelected is unreadable"
 escaped=""
 for unit in $units; do
   if ((unit == 0)); then

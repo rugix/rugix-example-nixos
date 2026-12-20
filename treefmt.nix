@@ -1,7 +1,7 @@
 {
   lib,
   treefmt,
-  writeShellScript,
+  writeShellApplication,
   actionlint,
   deadnix,
   nixfmt,
@@ -33,11 +33,15 @@ treefmt.withConfig {
       };
       # Statix fixes one file per invocation.
       statix = {
-        command = writeShellScript "statix-fix" ''
-          for file in "$@"; do
-            ${lib.getExe statix} fix "$file"
-          done
-        '';
+        command = lib.getExe (writeShellApplication {
+          name = "statix-fix";
+          runtimeInputs = [ statix ];
+          text = ''
+            for file in "$@"; do
+              statix fix "$file"
+            done
+          '';
+        });
         includes = [ "*.nix" ];
       };
       ruff-format = {

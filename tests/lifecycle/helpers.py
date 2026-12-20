@@ -51,8 +51,11 @@ def reboot(spare: bool = False) -> None:
     command = (
         "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
     )
-    # The connection may close before SSH reports the command's status.
-    server.execute(f"ssh appliance {shlex.quote(command)}")
+    # The connection may close before SSH reports the command's status, which
+    # SSH reports as 255.
+    status, output = server.execute(f"ssh appliance {shlex.quote(command)}")
+    if status not in (0, 255):
+        raise RuntimeError(f"`{command}` failed with status {status}: {output}")
 
     def rebooted(_last_try: bool) -> bool:
         status, output = server.execute(f"ssh appliance {BOOT_ID}")

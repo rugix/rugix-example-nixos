@@ -6,6 +6,7 @@ they work independently of the server's SSH connection.
 
 import getpass
 import tempfile
+import warnings
 
 
 def vsock_ssh(*command: str, **kwargs) -> subprocess.CompletedProcess:
@@ -41,7 +42,10 @@ def provision_nexigon() -> dict:
     The pairing key is read without echo and reaches the provisioning endpoint
     through the standard input of SSH. It is never written to a file.
     """
-    pairing_key = getpass.getpass("Nexigon pairing key: ").strip()
+    with warnings.catch_warnings():
+        # Without a terminal, getpass would echo the key.
+        warnings.simplefilter("error", getpass.GetPassWarning)
+        pairing_key = getpass.getpass("Nexigon pairing key: ").strip()
     result = vsock_ssh(
         "curl -sS --data-binary @- http://127.0.0.1:6947/pair",
         input=pairing_key.encode(),
