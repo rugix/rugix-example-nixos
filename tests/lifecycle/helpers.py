@@ -35,9 +35,40 @@ def start() -> None:
     wait_for_appliance()
 
 
-def run(command: str) -> str:
+# Collected over a fresh connection when a command hangs. The process list
+# leaves out kernel threads.
+DIAGNOSTICS_COMMAND = """
+ps --ppid 2 -p 2 --deselect -o pid,ppid,stat,wchan:32,etime,cmd
+for pid in $(pgrep rugix-ctrl); do
+  echo "== rugix-ctrl process $pid"
+  cat /proc/$pid/status
+  for task in /proc/$pid/task/*; do
+    echo "-- thread ${task##*/}: $(cat $task/comm)"
+    cat $task/stack
+  done
+done
+journalctl -b --no-pager -n 200
+dmesg | tail -50
+"""
+
+
+def run(command: str, timeout: int = 180) -> str:
     """Run a shell command on the appliance and return its output."""
-    return server.succeed(f"ssh appliance {shlex.quote(command)}")
+    with server.nested(f"appliance must succeed: {command}"):
+        status, output = server.execute(
+            f"ssh appliance {shlex.quote(command)}", timeout=timeout
+        )
+        # The driver runs the command under `timeout`, which exits with 124.
+        if status == 124:
+            _, diagnostics = server.execute(
+                f"ssh appliance {shlex.quote(DIAGNOSTICS_COMMAND)}", timeout=60
+            )
+            server.log(f"diagnostics:\n{diagnostics}")
+            raise RuntimeError(f"`{command}` did not finish within {timeout} seconds")
+        if status != 0:
+            server.log(f"output: {output}")
+            raise RuntimeError(f"`{command}` failed with status {status}")
+    return output
 
 
 def wait_until_succeeds(command: str, timeout: int = 120) -> str:
@@ -119,11 +150,11 @@ def bundle_args(name: str) -> str:
 
 def install_system_update(name: str) -> None:
     """Install a system bundle into the spare boot group without rebooting."""
-    run(f"rugix-ctrl update install --reboot no {bundle_args(name)}")
+    run(f"rugix-ctrl update install --reboot no {bundle_args(name)}", timeout=600)
 
 
 def install_app(name: str) -> None:
-    run(f"rugix-ctrl apps install {bundle_args(name)}")
+    run(f"rugix-ctrl apps install {bundle_args(name)}", timeout=600)
 
 
 def rollback_app() -> None:
