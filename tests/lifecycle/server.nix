@@ -32,10 +32,7 @@
 
   services.nginx = {
     enable = true;
-    virtualHosts.server = {
-      default = true;
-      root = webroot;
-    };
+    virtualHosts."server.test".root = webroot;
   };
 
   environment.etc."ssh/appliance-key" = {

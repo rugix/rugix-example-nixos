@@ -5,6 +5,9 @@
   modulesPath,
   ...
 }:
+let
+  serialConsole = if pkgs.stdenv.hostPlatform.isx86_64 then "ttyS0" else "ttyAMA0";
+in
 {
   imports = [
     "${modulesPath}/profiles/image-based-appliance.nix"
@@ -22,9 +25,7 @@
   };
   networking.hostName = "appliance";
 
-  boot.kernelParams = [
-    (if pkgs.stdenv.hostPlatform.isx86_64 then "console=ttyS0,115200" else "console=ttyAMA0,115200")
-  ];
+  boot.kernelParams = [ "console=${serialConsole},115200" ];
 
   # Nobody logs in to the appliance by design. NixOS otherwise refuses a
   # configuration without a way to log in.
@@ -47,6 +48,17 @@
     };
   };
 
+  systemd.services =
+    # Rugix Ctrl runs `docker` from its PATH, which the upstream units leave
+    # out. The Nexigon agent runs Rugix Ctrl for app deployments.
+    lib.genAttrs [ "rugix-ctrl-daemon" "rugix-apps-recover" "nexigon-agent" ] (_: {
+      path = [ config.virtualisation.docker.package ];
+    })
+    # The headless profile disables only the x86-64 serial console's login.
+    // {
+      "serial-getty@${serialConsole}".enable = false;
+    };
+
   services.rugix-admin.enable = true;
 
   services.nexigon-agent = {
@@ -59,7 +71,8 @@
       integrations.rugix = {
         system-updates = {
           enabled = true;
-          asset = "update.rugixb";
+          # One release carries a bundle for each architecture.
+          asset = "update-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.rugixb";
           use-bundle-hash = true;
         };
         apps = {

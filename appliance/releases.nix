@@ -36,14 +36,20 @@ let
       payloads = updatePayloads;
     };
 
+  factory = withVersion "1";
   update-v2 = mkUpdate (withVersion "2");
   update-v3 = mkUpdate (withVersion "3");
 in
 {
-  image-v1 = (withVersion "1").config.system.build.image;
+  # The tests boot the image file at `filePath`.
+  image-v1 = factory.config.system.build.image.overrideAttrs (previous: {
+    passthru = previous.passthru // {
+      inherit (factory.config.image) filePath;
+    };
+  });
   inherit update-v2 update-v3;
-  # Without explicit slots, the bundler would diff the new boot payload against
-  # the old system payload.
+  # The delta applies only on top of version 2. Without explicit slots, the
+  # bundler would diff the new boot payload against the old system payload.
   update-v3-delta = runCommand "update-2-3-delta" { nativeBuildInputs = [ rugix-bundler ]; } ''
     mkdir "$out"
     rugix-bundler delta --slot system --slot boot \

@@ -27,7 +27,7 @@ let
 
   # The part of the script that the automated test and the demo share.
   helpers = ''
-    FACTORY_IMAGE = "${artifacts.image-v1}/${appliance.config.image.filePath}"
+    FACTORY_IMAGE = "${artifacts.image-v1}/${artifacts.image-v1.filePath}"
     WEBROOT = "${webroot}"
     QEMU_IMG = "${lib.getExe' qemu-utils "qemu-img"}"
   ''
@@ -57,10 +57,14 @@ testers.runNixOSTest (
           SSH = "${lib.getExe openssh}"
           SSH_PROXY = "${systemd}/lib/systemd/systemd-ssh-proxy"
           SSH_KEY = "${./ssh-key}"
+          NEXIGON_DATA_PATH = "${appliance.config.services.nexigon-agent.dataPath}"
         ''
         + builtins.readFile ./demo.py
       );
     };
+
+    # The demo appliance installs these bundles, also from Nexigon Hub.
+    passthru.artifacts = artifacts;
 
     # The interactive driver runs IPython startup files in the namespace of its
     # REPL.

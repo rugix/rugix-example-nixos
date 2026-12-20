@@ -11,16 +11,21 @@ def expect_system(active: str, default: str, version: str) -> None:
     t.assertEqual(system_version(), version)
 
 
+def expect_provisioning_ready() -> None:
+    provisioning = server.wait_until_succeeds("curl -sf http://appliance:6947/", 120)
+    t.assertEqual(json.loads(provisioning)["status"], "ready")
+
+
 start()
+machine_id = run("cat /etc/machine-id")
 
 with subtest("The factory image boots boot group a"):
     expect_system("a", "a", "1")
 
 with subtest("The appliance services are ready"):
-    run("curl -sf http://127.0.0.1:7492/api/health")
-    server.fail("curl -sf --connect-timeout 3 http://appliance:7492/api/health")
-    provisioning = json.loads(server.succeed("curl -sf http://appliance:6947/"))
-    t.assertEqual(provisioning["status"], "ready")
+    wait_until_succeeds("curl -sf http://127.0.0.1:7492/api/health")
+    t.assertEqual(listen_addresses(7492), {"127.0.0.1"})
+    expect_provisioning_ready()
     run("docker compose version")
     components = json.loads(run("rugix-ctrl components list"))["components"]
     t.assertIn(
@@ -36,6 +41,7 @@ with subtest("App version 1 installs from its bundle without a default route"):
         f"docker ps --filter label=com.docker.compose.project={APP} --format '{{{{.Image}}}}'"
     )
     t.assertTrue(image.startswith(f"localhost/rugix-apps/{APP}/"), image)
+    t.assertEqual(listen_addresses(8080), {"127.0.0.1"})
 
 with subtest("App updates and rollbacks keep the app data"):
     install_app("python-web-app-v2")
@@ -57,7 +63,7 @@ with subtest("A committed system update keeps the app and its data"):
     commit_system()
     expect_system("b", "b", "2")
     expect_app("2.0.0", generation=2, start_count=7)
-    run("curl -sf http://127.0.0.1:7492/api/health")
+    wait_until_succeeds("curl -sf http://127.0.0.1:7492/api/health")
 
 with subtest("A delta update installs into boot group a"):
     install_system_update("update-v3-delta")
@@ -65,7 +71,17 @@ with subtest("A delta update installs into boot group a"):
     commit_system()
     expect_system("a", "a", "3")
 
-with subtest("The app and Nexigon provisioning work after all updates"):
-    expect_app("2.0.0", generation=2, start_count=8)
-    provisioning = json.loads(server.succeed("curl -sf http://appliance:6947/"))
-    t.assertEqual(provisioning["status"], "ready")
+with subtest("An unknown boot entry stops the boot, and the appliance falls back"):
+    run("cp /boot/EFI/Linux/nixos-a.efi /boot/EFI/Linux/nixos-c.efi")
+    run("bootctl set-oneshot nixos-c.efi")
+    previous = run(BOOT_ID_COMMAND)
+    request_reboot("systemctl reboot")
+    appliance.wait_for_console_text("unknown boot entry 'nixos-c.efi'")
+    wait_for_reboot(previous)
+    expect_system("a", "a", "3")
+    run("rm /boot/EFI/Linux/nixos-c.efi")
+
+with subtest("The app, Nexigon provisioning, and identity survive all updates"):
+    expect_app("2.0.0", generation=2, start_count=9)
+    expect_provisioning_ready()
+    t.assertEqual(run("cat /etc/machine-id"), machine_id)

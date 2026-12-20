@@ -51,10 +51,9 @@
         buildSystem: appliance:
         let
           pkgs = nixpkgs.legacyPackages.${buildSystem};
-          targetPkgs = nixpkgs.legacyPackages.${appliance.pkgs.stdenv.hostPlatform.system};
           pythonWebApp =
             version:
-            targetPkgs.callPackage ./apps/python-web-server {
+            appliance.pkgs.callPackage ./apps/python-web-server {
               mkComposeBundle = rugix.lib.mkComposeBundle { inherit pkgs; };
               inherit version;
             };
@@ -110,15 +109,17 @@
           testAppliance = appliances.${system}.extendModules {
             modules = [ ./tests/lifecycle/appliance.nix ];
           };
+          lifecycle = pkgs.callPackage ./tests/lifecycle {
+            appliance = testAppliance;
+            artifacts = artifacts system testAppliance;
+          };
         in
         {
           slot-selection = pkgs.callPackage ./tests/slot-selection.nix {
             appliance = appliances.${system};
           };
-          lifecycle = pkgs.callPackage ./tests/lifecycle {
-            appliance = testAppliance;
-            artifacts = artifacts system testAppliance;
-          };
+          inherit lifecycle;
+          inherit (lifecycle) demo;
           formatting = (treefmtFor system).check self;
         }
       );

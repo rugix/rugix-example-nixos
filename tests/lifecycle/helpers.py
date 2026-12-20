@@ -40,26 +40,58 @@ def run(command: str) -> str:
     return server.succeed(f"ssh appliance {shlex.quote(command)}")
 
 
+def wait_until_succeeds(command: str, timeout: int = 120) -> str:
+    """Retry a shell command on the appliance until it succeeds."""
+    return server.wait_until_succeeds(
+        f"ssh appliance {shlex.quote(command)}", timeout=timeout
+    )
+
+
+def run_through_daemon(arguments: str) -> str:
+    """Run `rugix-ctrl` unprivileged, like Rugix Admin, so that the daemon
+    performs the operation."""
+    return run(
+        "systemd-run --quiet --wait --pipe --property=DynamicUser=yes"
+        " --property=Group=rugix-daemon"
+        f" /run/current-system/sw/bin/rugix-ctrl {arguments}"
+    )
+
+
+def listen_addresses(port: int) -> set[str]:
+    """Return the addresses on which the appliance listens on a TCP port."""
+    sockets = run(f"ss --tcp --listening --numeric --no-header 'sport = :{port}'")
+    return {line.split()[3].rsplit(":", 1)[0] for line in sockets.splitlines()}
+
+
 def wait_for_appliance() -> None:
-    server.wait_until_succeeds("ssh appliance true", timeout=300)
+    wait_until_succeeds("true", timeout=300)
     run("systemctl is-system-running --wait")
 
 
-def reboot(spare: bool = False) -> None:
-    """Reboot the appliance and wait until it has booted again."""
-    previous = run(BOOT_ID_COMMAND)
-    command = (
-        "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
-    )
+def request_reboot(command: str) -> None:
+    """Run a command on the appliance that reboots it."""
     # The connection may close before SSH reports the command's status, which
     # SSH reports as 255.
     status, output = server.execute(f"ssh appliance {shlex.quote(command)}")
     if status not in (0, 255):
         raise RuntimeError(f"`{command}` failed with status {status}: {output}")
 
+
+def reboot(spare: bool = False) -> None:
+    """Reboot the appliance and wait until it has booted again."""
+    previous = run(BOOT_ID_COMMAND)
+    request_reboot(
+        "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
+    )
+    wait_for_reboot(previous)
+
+
+def wait_for_reboot(previous_boot_id: str) -> None:
+    """Wait until the appliance has booted again after the given boot."""
+
     def rebooted(_last_try: bool) -> bool:
         status, output = server.execute(f"ssh appliance {BOOT_ID_COMMAND}")
-        return status == 0 and output != previous
+        return status == 0 and output != previous_boot_id
 
     retry(rebooted, timeout_seconds=300)
     wait_for_appliance()
@@ -95,11 +127,11 @@ def install_app(name: str) -> None:
 
 
 def rollback_app() -> None:
-    run(f"rugix-ctrl apps rollback {APP}")
+    run_through_daemon(f"apps rollback {APP}")
 
 
 def activate_app(generation: int) -> None:
-    run(f"rugix-ctrl apps activate {APP} {generation}")
+    run_through_daemon(f"apps activate {APP} {generation}")
 
 
 def app_info() -> dict:
@@ -108,7 +140,4 @@ def app_info() -> dict:
 
 def app_status() -> dict:
     """Fetch the app's version and start count, waiting until it serves."""
-    output = server.wait_until_succeeds(
-        "ssh appliance curl -sf http://127.0.0.1:8080/status", timeout=120
-    )
-    return json.loads(output)
+    return json.loads(wait_until_succeeds("curl -sf http://127.0.0.1:8080/status"))
