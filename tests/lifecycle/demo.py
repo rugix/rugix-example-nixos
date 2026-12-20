@@ -9,11 +9,10 @@ import tempfile
 
 
 def vsock_ssh(*command: str, **kwargs) -> subprocess.CompletedProcess:
-    with tempfile.TemporaryDirectory() as directory:
-        # SSH refuses keys that others can read, like the one in the Nix store.
-        key = Path(directory, "key")
-        key.write_bytes(Path(SSH_KEY).read_bytes())
-        key.chmod(0o600)
+    # SSH refuses keys that others can read, like the one in the Nix store.
+    with tempfile.NamedTemporaryFile() as key:
+        key.write(Path(SSH_KEY).read_bytes())
+        key.flush()
         options = {
             "ProxyCommand": f"{SSH_PROXY} %h %p",
             "ProxyUseFdpass": "yes",
@@ -24,7 +23,7 @@ def vsock_ssh(*command: str, **kwargs) -> subprocess.CompletedProcess:
             "LogLevel": "ERROR",
         }
         return subprocess.run(
-            [SSH, "-F", "none", "-i", str(key)]
+            [SSH, "-F", "none", "-i", key.name]
             + [f"-o{name}={value}" for name, value in options.items()]
             + [f"root@vsock-mux/{appliance.vsock_host}", *command],
             **kwargs,

@@ -39,11 +39,12 @@
 
       treefmtFor = system: nixpkgs.legacyPackages.${system}.callPackage ./treefmt.nix { };
 
-      applianceFor =
+      appliances = forLinuxSystems (
         system:
         self.nixosConfigurations.appliance.extendModules {
           modules = [ { nixpkgs.hostPlatform = system; } ];
-        };
+        }
+      );
 
       # Built on `buildSystem` for the platform of `appliance`.
       artifacts =
@@ -90,13 +91,12 @@
         forLinuxSystems (
           buildSystem:
           let
+            artifactsBySystem = forLinuxSystems (system: artifacts buildSystem appliances.${system});
             suffixed =
               architecture: system:
-              lib.mapAttrs' (name: lib.nameValuePair "${name}-${architecture}") (
-                artifacts buildSystem (applianceFor system)
-              );
+              lib.mapAttrs' (name: lib.nameValuePair "${name}-${architecture}") artifactsBySystem.${system};
           in
-          artifacts buildSystem (applianceFor buildSystem) // lib.concatMapAttrs suffixed architectures
+          artifactsBySystem.${buildSystem} // lib.concatMapAttrs suffixed architectures
         )
         # Building on macOS needs an aarch64-linux builder.
         // {
@@ -107,13 +107,13 @@
         system:
         let
           pkgs = nixpkgs.legacyPackages.${system};
-          testAppliance = (applianceFor system).extendModules {
+          testAppliance = appliances.${system}.extendModules {
             modules = [ ./tests/lifecycle/appliance.nix ];
           };
         in
         {
           slot-selection = pkgs.callPackage ./tests/slot-selection.nix {
-            appliance = applianceFor system;
+            appliance = appliances.${system};
           };
           lifecycle = pkgs.callPackage ./tests/lifecycle {
             appliance = testAppliance;

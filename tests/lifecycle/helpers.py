@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 APP = "python-web-server"
+BOOT_ID = "cat /proc/sys/kernel/random/boot_id"
 
 
 def start() -> None:
@@ -44,13 +45,9 @@ def wait_for_appliance() -> None:
     run("systemctl is-system-running --wait")
 
 
-def boot_id() -> str:
-    return run("cat /proc/sys/kernel/random/boot_id").strip()
-
-
 def reboot(spare: bool = False) -> None:
     """Reboot the appliance and wait until it has booted again."""
-    previous = boot_id()
+    previous = run(BOOT_ID)
     command = (
         "rugix-ctrl system reboot --spare" if spare else "rugix-ctrl system reboot"
     )
@@ -58,10 +55,8 @@ def reboot(spare: bool = False) -> None:
     server.execute(f"ssh appliance {shlex.quote(command)}")
 
     def rebooted(_last_try: bool) -> bool:
-        status, output = server.execute(
-            "ssh appliance cat /proc/sys/kernel/random/boot_id"
-        )
-        return status == 0 and output.strip() != previous
+        status, output = server.execute(f"ssh appliance {BOOT_ID}")
+        return status == 0 and output != previous
 
     retry(rebooted, timeout_seconds=300)
     wait_for_appliance()

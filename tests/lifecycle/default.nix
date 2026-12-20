@@ -19,26 +19,19 @@ let
     update-v3-delta = "${artifacts.update-v3-delta}/update.rugixb";
   };
   webroot = linkFarm "webroot" (
-    lib.concatLists (
-      lib.mapAttrsToList (name: bundle: [
-        {
-          name = "${name}.rugixb";
-          path = bundle;
-        }
-        {
-          name = "${name}.rugixb-hash";
-          path = "${bundle}-hash";
-        }
-      ]) bundles
-    )
+    lib.concatMapAttrs (name: bundle: {
+      "${name}.rugixb" = bundle;
+      "${name}.rugixb-hash" = "${bundle}-hash";
+    }) bundles
   );
 
-  prelude = ''
+  # The part of the script that the automated test and the demo share.
+  helpers = ''
     FACTORY_IMAGE = "${artifacts.image-v1}/${appliance.config.image.filePath}"
     WEBROOT = "${webroot}"
     QEMU_IMG = "${lib.getExe' qemu-utils "qemu-img"}"
-  '';
-  helpers = builtins.readFile ./helpers.py;
+  ''
+  + builtins.readFile ./helpers.py;
 in
 testers.runNixOSTest (
   { config, ... }:
@@ -51,7 +44,7 @@ testers.runNixOSTest (
       appliance = ./launcher.nix;
     };
 
-    testScript = prelude + helpers + builtins.readFile ./lifecycle.py;
+    testScript = helpers + builtins.readFile ./lifecycle.py;
 
     interactive = {
       sshBackdoor.enable = true;
@@ -59,13 +52,12 @@ testers.runNixOSTest (
       nodes.appliance.virtualisation.qemu.options = [ "-nic user,model=virtio" ];
       # Replaces the automated test script, which the submodule inherits.
       testScript = lib.mkForce (
-        prelude
+        helpers
         + ''
           SSH = "${lib.getExe openssh}"
           SSH_PROXY = "${systemd}/lib/systemd/systemd-ssh-proxy"
           SSH_KEY = "${./ssh-key}"
         ''
-        + helpers
         + builtins.readFile ./demo.py
       );
     };
