@@ -2,11 +2,13 @@
 
 This repository builds a NixOS appliance whose operating system updates as a
 whole and whose workloads update independently as container apps.
-[Rugix Ctrl](https://rugix.org/docs/ctrl) installs both kinds of updates on the
-device, and [Nexigon](https://nexigon.cloud) adds remote access and fleet-wide
-rollouts. One flake builds the factory disk image, full and delta system update
-bundles, and app bundles. A NixOS VM test boots the real factory image and
-walks through the whole update lifecycle.
+[Rugix](https://rugix.org) is an open-source tool suite for updating embedded
+Linux devices. Its device component,
+[Rugix Ctrl](https://rugix.org/docs/ctrl), installs both kinds of updates, and
+[Nexigon](https://nexigon.cloud) adds remote access and fleet-wide rollouts.
+One flake builds the factory disk image, full and delta system update bundles,
+and app bundles. A NixOS VM test boots the real factory image and walks
+through the whole update lifecycle.
 
 > [!CAUTION]
 > This is an example, not a hardened product. Read the
@@ -27,14 +29,16 @@ walks through the whole update lifecycle.
   for Rugix Ctrl.
 - Pairing with Nexigon, then fleet-wide system and app updates and remote
   access to Rugix Admin and the app through Nexigon.
-- The same configuration for x86-64 and AArch64.
+- The same configuration for x86-64 and AArch64. The checks run on x86-64;
+  for AArch64, CI only evaluates the outputs.
 
 ## Architecture
 
 ### Disk Layout
 
-The appliance disk is a GPT disk with four partitions. The factory image is a
-raw image of this disk.
+A boot group is one bootable system: a store partition and the kernel image
+that boots it. The appliance has two, `a` and `b`. Its disk is a GPT disk with
+four partitions, and the factory image is a raw image of this disk.
 
 | #   | Label         | Filesystem | Contents                                                  |
 | --- | ------------- | ---------- | --------------------------------------------------------- |
@@ -43,13 +47,15 @@ raw image of this disk.
 | 3   | `nix-store-b` | squashfs   | Read-only Nix store of boot group `b`, written by updates |
 | 4   | `root`        | ext4       | Writable state shared by both boot groups                 |
 
-A boot group is one bootable system: a store partition and the kernel image
-that boots it. In the factory image, only group `a` is complete, and
-`nix-store-b` is empty. The store partitions have a fixed size, 2 GiB in
-production, because an update writes a new store into an existing partition.
-The root partition, 5 GiB in production, holds installed apps and their data,
-Docker images and volumes, Rugix state, and the device identity that the
-Nexigon agent receives when it pairs. `/` and `/boot` mount by partition label.
+In the factory image, only group `a` is complete, and `nix-store-b` is empty.
+The store partitions have a fixed size, 2 GiB in production, because an update
+writes a new store into an existing partition. The root partition, 5 GiB in
+production, holds installed apps and their data, Docker images and volumes,
+Rugix state, and the device identity that the Nexigon agent receives when it
+pairs. A product should grow it to the size of the disk at first boot, for
+example with
+[systemd-repart](https://www.freedesktop.org/software/systemd/man/latest/systemd-repart.html).
+`/` and `/boot` mount by partition label.
 
 The image layout follows the approach of Applicative Systems'
 [Nixcademy series on NixOS appliance images](https://nixcademy.com/posts/immutable-ab-system-partitions-with-nixos-for-ota-updates-with-systemd-sysupdate/).
@@ -66,8 +72,8 @@ in the initrd reads the variable and generates a mount unit, which mounts
 `nix-store-a` for `nixos-a.efi` or `nix-store-b` for `nixos-b.efi` read-only at
 `/nix/store` of the new root. The initrd file systems require that unit.
 
-Selection fails closed. If the variable is missing, empty, or names another
-entry, the generator logs an error to the console and generates no mount unit.
+Selection fails closed. If the variable is missing, empty, or malformed, or if
+it names another entry, the generator logs an error to the console and generates no mount unit.
 The initrd then refuses to switch root and stops in emergency mode, which the
 headless profile turns into a reboot. The initrd never guesses a store, since a
 store from another version would not match the kernel and initrd that booted.
@@ -83,13 +89,15 @@ the default. Until then, the next reboot returns to the default group, so a
 version that does not work is one reboot away from the previous one.
 
 The factory image contains only the UKI of group `a`, and its `loader.conf`
-makes `nixos-a.efi` the default until Rugix records another one. The bundle
-version is `system.image.version`, which the running system reports as
-`IMAGE_VERSION` in `/etc/os-release`.
+makes `nixos-a.efi` the default until Rugix records another one. Bundles
+never update systemd-boot or `loader.conf`. The bundle version is
+`system.image.version`, which the running system reports as `IMAGE_VERSION` in
+`/etc/os-release`.
 
 Bundle payloads are split into content-defined chunks and deduplicated. The
 delta bundle from version 2 to version 3 instead carries binary patches
-against the version 2 payloads. To install it, Rugix looks for a slot whose
+against the version 2 payloads, so it installs only on an appliance that runs
+version 2 of the same architecture. To install it, Rugix looks for a slot whose
 recorded payload hash matches version 2 and patches from that slot. Rugix
 records payload hashes only for immutable slots, so all four slots are
 immutable.
@@ -104,6 +112,12 @@ previous version must still work with the migrated state after a fallback. For
 the same reason `system.stateVersion` stays at `26.05` across all versions:
 NixOS modules use it to keep the format of persistent state stable.
 
+`/etc` is an overlay of the version's files with a writable layer on the root
+partition. It keeps the machine ID, from which the Nexigon agent derives the
+device's fingerprint, and the agent's TLS key in `/etc/nexigon/agent/ssl`.
+A file changed on the device hides the same file of every later version, so
+configure the appliance through NixOS instead.
+
 ### Container Apps
 
 Rugix Apps installs container workloads from app bundles. Each installation
@@ -114,7 +128,8 @@ how often it has started, which makes generation switches visible.
 
 ## Run the Demo
 
-The demo needs x86-64 or AArch64 Linux with KVM and Nix with flakes enabled.
+The demo needs x86-64 Linux with KVM and Nix with flakes enabled. On AArch64
+Linux, it builds but is untested.
 
 ```console
 nix run github:rugix/rugix-example-nixos
@@ -134,40 +149,118 @@ install_system_update("update-v2")
 reboot(spare=True)
 boot_groups()
 commit_system()
+forward_ports()
 appliance_shell()
 ```
 
-`boot_groups()` returns the active and the default boot group, and
-`appliance_shell()` opens a root shell on the appliance.
+`boot_groups()` returns the active and the default boot group.
+`forward_ports()` makes Rugix Admin and the app, which listen only on the
+appliance's loopback interface, available at `http://127.0.0.1:7492/` and
+`http://127.0.0.1:8080/` on your machine. `appliance_shell()` opens a root
+shell on the appliance.
 
 The demo keeps the disks of both machines in `/var/tmp` and removes them when
 it exits. The appliance's disk grows to a few GiB as it installs system
 updates.
 
-### Pair the Appliance With Nexigon
+## Manage the Appliance With Nexigon
 
-Create a pairing key in Nexigon Hub, then run:
+This walkthrough pairs the demo appliance with Nexigon Hub, opens its web
+interfaces remotely, and updates its system and app from Nexigon. It needs a
+[Nexigon Cloud account](https://eu.nexigon.cloud/signup) and, for publishing
+releases, [Nexigon CLI](https://docs.nexigon.dev/cli/installation) with an
+organization API token. In the demo, the appliance reaches the internet
+through QEMU's user network, which the automated test leaves out.
+
+### Pair the Appliance
+
+In Nexigon Hub, open **Devices**, choose **Add Device**, and copy the token
+from the command in the **Provisioning Token** tab. The token has the form
+`eu.nexigon.cloud,PAIRING_KEY`. Then run:
 
 ```python
 provision_nexigon()
 ```
 
-The function reads the key without echoing it and passes it to the
-provisioning endpoint of the Nexigon agent on the appliance. The key never
+The function reads the token without echoing it and passes it to the
+provisioning endpoint of the Nexigon agent on the appliance. The token never
 reaches a file or the shell history. The function then checks that the agent
-stored its credentials and returns the device ID and the Hub URL. In the demo,
-the appliance reaches the internet through QEMU's user network, which the
-automated test leaves out.
+stored its credentials and returns the device ID and the Hub URL.
 
-Once the appliance is paired, the agent installs the system and app releases
-that you deploy in Nexigon Hub through Rugix Ctrl. It looks for system bundles
-named `update.rugixb` and passes the hash in the `rugix.bundleHash` metadata of
-a bundle to Rugix Ctrl, so add the content of the `.rugixb-hash` file there
-when you upload a bundle. Without the hash, Rugix Ctrl requires a signature and
-refuses these unsigned bundles. The
-[Nexigon documentation](https://docs.nexigon.dev) describes releases and
-deployments. Remote access exports Rugix Admin as `rugix-admin` and the example
-app as `python-web-server`.
+A paired agent changes how trial boots end. The agent checks for updates as
+soon as it connects to Nexigon Hub, and every check commits a trial boot,
+including one that you start with `reboot(spare=True)`. An unpaired appliance
+stays on trial until you call `commit_system()`, so the next reboot falls
+back. A paired appliance falls back only if its trial boot never reaches
+Nexigon Hub and then reboots. The example has no watchdog that triggers this
+reboot; a product should add one.
+
+### Open Rugix Admin and the App Remotely
+
+The agent exports Rugix Admin as `rugix-admin` and the example app as
+`python-web-server`. On the device's page in Nexigon Hub, choose
+**Generate URL** and select one of them.
+
+### Publish and Deploy a System Update
+
+The demo appliance runs the test configuration, so publish the bundles of the
+test configuration. Build version 2:
+
+```console
+nix build --out-link update-v2 .#checks.x86_64-linux.lifecycle.artifacts.update-v2
+```
+
+A release of the system is a version of a package, here `appliance` in the
+repository `my-repo`. It needs the metadata `imageVersion` with the version
+and a locked tag with the same name. The agent installs the bundle named for
+the appliance's architecture, `update-x86_64.rugixb` or
+`update-aarch64.rugixb`, and verifies it against the hash in its
+`rugix.bundleHash` metadata:
+
+```console
+nexigon-cli repositories packages create my-repo appliance
+nexigon-cli repositories versions create my-repo/appliance \
+    --tag 2,locked --metadata '{"imageVersion": "2"}'
+nexigon-cli repositories assets upload my-repo update-v2/update.rugixb
+hash=$(cat update-v2/update.rugixb-hash)
+nexigon-cli repositories versions assets add <version-id> <asset-id> \
+    update-x86_64.rugixb --metadata "{\"rugix\": {\"bundleHash\": \"$hash\"}}"
+```
+
+The second command prints the version ID and the third the asset ID. For an
+AArch64 appliance, build the `aarch64-linux` check and name the bundle
+`update-aarch64.rugixb`, or attach both bundles to one release. Link the
+repository to the project under **Project Settings → Linked Repositories**.
+Then choose **Configure Updates** on the device's page, select the `appliance`
+package, pin version 2, and watch the appliance install it into the spare
+boot group, reboot, and commit. To roll out a release to a fleet, devices follow a
+tag, such as `stable`, which you move from one version to the next.
+
+Version 3 works the same way, with the tag `3` and the `imageVersion` `3`.
+Publish `update-v3-delta` only to appliances
+that run version 2, since the delta patches the version 2 payloads. Other
+appliances fail to install it and keep their system. Publish the full
+`update-v3` for them.
+
+### Publish and Deploy an App
+
+An app release is a version of a package of kind `rugix-app`, with a bundle
+named for each architecture:
+
+```console
+nix build --out-link app-v1 .#checks.x86_64-linux.lifecycle.artifacts.python-web-app-v1
+nexigon-cli repositories packages create my-repo python-web-server --kind rugix-app
+nexigon-cli repositories versions create my-repo/python-web-server --tag 1.0.0,locked
+nexigon-cli repositories assets upload my-repo app-v1/python-web-server.rugixb
+hash=$(cat app-v1/python-web-server.rugixb-hash)
+nexigon-cli repositories versions assets add <version-id> <asset-id> \
+    python-web-server-x86_64.rugixb --metadata "{\"rugix\": {\"bundleHash\": \"$hash\"}}"
+```
+
+On the device's **Applications** tab, choose **Add Application**, select the
+package, and pin the version. The
+[Nexigon documentation](https://docs.nexigon.dev) describes releases,
+deployments, and remote access in detail.
 
 ## Run the Checks
 
@@ -175,18 +268,26 @@ app as `python-web-server`.
 nix flake check -L
 ```
 
-The checks run on x86-64 and AArch64 Linux. `lifecycle` also needs KVM.
+The checks are defined for x86-64 and AArch64 Linux, and `lifecycle` also
+needs KVM. CI runs them only on x86-64, so the AArch64 outputs are evaluated
+but neither built nor tested.
 
 - `formatting` runs the formatters and linters of `nix fmt`.
 - `slot-selection` runs the initrd generator against synthetic EFI variables:
-  valid entries select the right partition, and missing, empty, and unknown
+  valid entries select the right partition. Missing, empty, unterminated, and
+  truncated values, values with data after the terminator, and unknown
   entries mount nothing.
 - `lifecycle` boots the factory image through UEFI without test
   instrumentation. Without a default route, it installs, updates, and rolls
-  back the app. It then installs a full system update, falls back from an
-  uncommitted trial boot, commits a second trial boot, and finally installs
-  and commits the delta update. Every installation verifies the bundle hash.
-  The test script takes four to five minutes.
+  back the app, the rollbacks through the Rugix Ctrl daemon as Rugix Admin
+  does. It then installs a full system update, falls back from an uncommitted
+  trial boot, commits a second trial boot, and installs and commits the delta
+  update. Finally, it boots an unknown entry, which stops in the initrd and
+  reboots into the default group. Every installation verifies the bundle hash.
+  The test also checks that Rugix Admin and the app listen only on the
+  loopback interface and that the machine ID survives all updates. The test
+  script takes four to five minutes.
+- `demo` builds the interactive demo.
 
 To evaluate the outputs of all platforms without building them, run:
 
@@ -211,9 +312,9 @@ nix build .#image-v1 .#update-v3-delta .#python-web-app-v1
 
 `appliance_1.nix-store.raw` is the store partition of version 1 on its own.
 The full bundles carry this file of their version as the `system` payload, and
-the delta bundle carries a patch of it. Each hash file contains the hash to pass to
-`rugix-ctrl update install --bundle-hash` or `rugix-ctrl apps install
---bundle-hash`.
+the delta bundle carries a patch of it. Each hash file contains the hash to
+pass to `rugix-ctrl update install --bundle-hash` or
+`rugix-ctrl apps install --bundle-hash`.
 
 Unsuffixed packages target the architecture of the build machine. Each package
 in the table also exists with an `-x86_64` and an `-aarch64` suffix, such as
@@ -291,9 +392,14 @@ three options:
   in the factory.
 - Every installation verifies the bundle against its build-time hash: the test
   passes it to Rugix Ctrl, and so does the Nexigon agent from the bundle's
-  metadata. Without a hash, Rugix Ctrl refuses the unsigned bundles. The hash proves integrity only if it reaches the
-  device through a trusted channel. The bundles are not signed; a product that
-  distributes bundles another way should sign them.
+  metadata. Without a hash, Rugix Ctrl refuses the unsigned bundles. The hash
+  proves integrity only if it reaches the device through a trusted channel.
+  The bundles are not signed; a product that distributes bundles another way
+  should sign them.
+- The appliance does not use Secure Boot, and its UKIs are not signed. Anyone
+  with physical access can boot another system. systemd-boot's editor is
+  disabled, so the kernel command line cannot change at boot. A product should
+  enable Secure Boot with signed UKIs and a signed systemd-boot.
 - The example app uses Python's development-grade `http.server` and publishes
   its port only on the loopback interface.
 - Rugix Admin listens only on the loopback interface. Remote access goes
