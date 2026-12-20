@@ -31,14 +31,15 @@ treefmt.withConfig {
         options = [ "--edit" ];
         includes = [ "*.nix" ];
       };
-      # Statix fixes one file per invocation.
+      # Statix handles one file per invocation and cannot fix every lint.
       statix = {
         command = lib.getExe (writeShellApplication {
-          name = "statix-fix";
+          name = "statix";
           runtimeInputs = [ statix ];
           text = ''
             for file in "$@"; do
-              statix fix "$file"
+              statix fix --config ${./statix.toml} "$file"
+              statix check --config ${./statix.toml} "$file"
             done
           '';
         });
