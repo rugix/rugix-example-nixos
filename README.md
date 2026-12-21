@@ -109,7 +109,7 @@ and the device identity survive app updates, app rollbacks, system updates,
 and fallbacks. A system fallback switches the store and the kernel but not the
 data. If a new version migrates state, for example a database schema, the
 previous version must still work with the migrated state after a fallback. For
-the same reason `system.stateVersion` stays at `26.05` across all versions:
+the same reason `system.stateVersion` stays at `26.11` across all versions:
 NixOS modules use it to keep the format of persistent state stable.
 
 `/etc` is an overlay of the version's files with a writable layer on the root

@@ -18,7 +18,7 @@ in
   ];
 
   nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
-  system.stateVersion = "26.05";
+  system.stateVersion = "26.11";
   # Other variants of the system, such as the test configuration, override the
   # ID, and the releases override the version.
   system.image = {
@@ -50,15 +50,6 @@ in
         appLifecycle = true;
       };
     };
-  };
-
-  # Rugix Ctrl runs `docker` from its PATH for Docker Compose apps, also when
-  # the Nexigon agent runs it. The upstream modules of Rugix and the agent leave
-  # Docker out of their units; remove this once they add it themselves.
-  systemd.services = {
-    rugix-ctrl-daemon.path = [ config.virtualisation.docker.package ];
-    rugix-apps-recover.path = [ config.virtualisation.docker.package ];
-    nexigon-agent.path = [ config.virtualisation.docker.package ];
   };
 
   services.rugix-admin.enable = true;

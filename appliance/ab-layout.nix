@@ -57,6 +57,7 @@ in
   config = {
     # Partitions appear in the order of their names.
     image.repart = {
+      enable = true;
       split = true;
       partitions = {
         "1-boot" = {
@@ -133,7 +134,6 @@ in
     boot.initrd = {
       availableKernelModules = [ "squashfs" ];
       systemd = {
-        enable = true;
         contents."/etc/systemd/system-generators/store-slot-generator".source =
           lib.getExe storeSlotGenerator;
         # Without a store selected by the generator, the unit does not exist and

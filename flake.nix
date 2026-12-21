@@ -2,18 +2,18 @@
   description = "NixOS appliance with A/B system updates and container apps managed by Rugix";
 
   inputs = {
-    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rugix = {
-      url = "github:rugix/rugix/v1.5.1";
+      url = "github:rugix/rugix/56e0a123d468f7b64f41a4d1344a65ef0683467d";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     rugix-admin = {
-      url = "github:rugix/rugix-admin/v0.6.0";
+      url = "github:rugix/rugix-admin/207df4a3259f28cb0cd0da869056328e818952ba";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rugix.follows = "rugix";
     };
     nexigon = {
-      url = "git+https://github.com/nexigon/nexigon.git?ref=refs/tags/v0.7.0";
+      url = "git+https://github.com/nexigon/nexigon.git?rev=45b09b5ce707644884b92def00b81e3f1c997017";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };
