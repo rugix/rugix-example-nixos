@@ -78,14 +78,13 @@ in
           use-bundle-hash = true;
         };
       };
-      # Rugix Admin refuses requests for the host name of a generated URL. Its
-      # export lets users forward its port with `nexigon-cli forward` instead.
+      # Rugix Admin refuses requests for the host names of Nexigon Hub's URLs,
+      # so users reach it with `nexigon-cli forward` instead of an export.
+      forwarding = {
+        enabled = true;
+        allowed-tcp-ports = [ config.services.rugix-admin.port ];
+      };
       exports = [
-        {
-          protocol = "http";
-          name = "rugix-admin";
-          inherit (config.services.rugix-admin) port;
-        }
         {
           protocol = "http";
           name = "python-web-server";

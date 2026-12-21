@@ -1,7 +1,7 @@
 # Test-only changes to the production appliance.
 {
-  # The demo's bundles contain the public test key. The system ID names their
-  # assets in Nexigon Hub, so production appliances never request them.
+  # The demo's bundles contain the public test key. The system ID makes the
+  # demo another product, so production appliances refuse its bundles.
   system.image.id = "appliance-demo";
 
   # The checked-in key is public. Never deploy it.

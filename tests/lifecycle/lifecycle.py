@@ -59,8 +59,8 @@ with subtest("System bundles declare their version and the appliance's product")
         t.assertEqual(header.get("version"), version)
         t.assertEqual(header.get("products"), [PRODUCT])
 
-with subtest("The appliance refuses a system bundle for another product"):
-    error = refuse_system_update("other-product")
+with subtest("The demo appliance refuses a system bundle of the production appliance"):
+    error = refuse_system_update("production-product")
     t.assertIn(f"not built for the product {json.dumps(PRODUCT)}", error)
     expect_system("a", "a", "1")
 

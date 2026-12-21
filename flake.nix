@@ -112,6 +112,7 @@
           lifecycle = pkgs.callPackage ./tests/lifecycle {
             mkBundle = rugix.lib.mkBundle { inherit pkgs; };
             appliance = testAppliance;
+            productionProduct = appliances.${system}.config.services.rugix.ctrlSettings.product;
             artifacts = artifacts system testAppliance;
           };
         in

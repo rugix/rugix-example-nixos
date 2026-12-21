@@ -211,8 +211,8 @@ reboot; a product should add one.
 The demo appliance runs the test configuration, whose system ID is
 `appliance-demo` instead of `appliance`. The agent installs the bundle that is
 named for the appliance's product, here `appliance-demo-x86_64.rugixb`.
-Production appliances never request a demo bundle and refuse one that reaches
-them anyway. In a clone of this repository, build the bundles of the test
+By default, production appliances never request a demo bundle, and they
+refuse one even if it is selected explicitly. In a clone of this repository, build the bundles of the test
 configuration:
 
 ```shell
@@ -289,14 +289,14 @@ To roll out a release to a fleet, let the devices follow a tag, such as
 
 ### Open Rugix Admin and the App Remotely
 
-The agent exports Rugix Admin as `rugix-admin` and, once the app runs, the app
-as `python-web-server`. To open the app, choose **Generate URL** on the
-device's page in Nexigon Hub and select `python-web-server`.
+The agent exports the app as `python-web-server`. Once the app runs, open it
+with the **python-web-server** button on the device's page in Nexigon Hub.
 
-Rugix Admin refuses requests for the host name of a generated URL. It accepts
-only `localhost`, IP addresses, and the host names in its `allowed-hosts`
-setting. Forward its port to your machine instead, with the device ID from the
-device's page:
+Rugix Admin refuses requests for the host names of Nexigon Hub's URLs. It
+accepts only `localhost`, IP addresses, and the host names in its
+`allowed-hosts` setting. The agent therefore does not export it, but allows
+forwarding its port. Forward the port to your machine, with the device ID from
+the device's page:
 
 ```shell
 nexigon-cli forward DEVICE_ID 7492:7492
@@ -326,8 +326,8 @@ also builds the production image and bundles.
   instrumentation. Without a default route, it installs, updates, and rolls
   back the app, the rollbacks through the Rugix Ctrl daemon as Rugix Admin
   does. It checks the version and product of the system bundles and that the
-  appliance refuses a bundle for another product. It then installs a full
-  system update, falls back from an uncommitted
+  demo appliance refuses a bundle of the production appliance. It then
+  installs a full system update, falls back from an uncommitted
   trial boot, commits a second trial boot, and installs and commits the delta
   update. Finally, it boots an unknown entry, which stops in the initrd and
   reboots into the default group. Every installation verifies the bundle hash.
@@ -441,8 +441,8 @@ install on each other's devices. The A/B layout has three options:
   [`tests/lifecycle`](tests/lifecycle) is public and only the test image
   accepts it. The demo's system bundles contain it, so never install them on
   real devices. In Nexigon Hub, they have asset names that production
-  appliances never request, and they are built for another product, so
-  production appliances refuse them.
+  appliances do not request by default. They are built for another product,
+  so production appliances refuse them even if selected explicitly.
 - Until the appliance is paired, the Nexigon provisioning endpoint listens on
   port 6947 of all IPv4 interfaces, and the firewall lets it through. Anyone
   who reaches it first can pair the appliance with their own Hub. A product
@@ -461,7 +461,7 @@ install on each other's devices. The A/B layout has three options:
 - The example app uses Python's development-grade `http.server` and publishes
   its port only on the loopback interface.
 - Rugix Admin listens only on the loopback interface. Remote access goes
-  through Nexigon.
+  through port forwarding with Nexigon.
 - The Rugix Ctrl daemon offers only system commit, system reboot, and app
   lifecycle operations. Factory reset stays disabled.
 - The Nexigon agent settings are world-readable in the Nix store. They contain

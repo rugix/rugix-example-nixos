@@ -11,16 +11,17 @@
   systemd,
   mkBundle,
   appliance,
+  productionProduct,
   artifacts,
 }:
 let
-  # A system bundle that the appliance must refuse.
-  other-product = mkBundle {
+  # A bundle for the production appliance, which the demo appliance must refuse.
+  production-product = mkBundle {
     name = "update";
     version = "2";
     manifest = {
       update-type = "full";
-      products = [ "other-product" ];
+      products = [ productionProduct ];
       payloads = [
         {
           filename = "boot";
@@ -39,7 +40,7 @@ let
   };
 
   bundles = {
-    other-product = "${other-product}/update.rugixb";
+    production-product = "${production-product}/update.rugixb";
     python-web-app-v1 = "${artifacts.python-web-app-v1}/python-web-server.rugixb";
     python-web-app-v2 = "${artifacts.python-web-app-v2}/python-web-server.rugixb";
     update-v2 = "${artifacts.update-v2}/update.rugixb";
