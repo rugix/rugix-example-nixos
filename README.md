@@ -54,7 +54,7 @@ Rugix state, and the device identity that the Nexigon agent receives when it
 pairs. A product should grow it to the size of the disk at first boot, for
 example with
 [systemd-repart](https://www.freedesktop.org/software/systemd/man/latest/systemd-repart.html).
-`/` and `/boot` mount by partition label.
+The appliance and Rugix refer to the partitions by label, never by number.
 
 The image layout follows the approach of Applicative Systems'
 [Nixcademy series on NixOS appliance images](https://nixcademy.com/posts/immutable-ab-system-partitions-with-nixos-for-ota-updates-with-systemd-sysupdate/).
@@ -90,9 +90,14 @@ version that does not work is one reboot away from the previous one.
 
 The factory image contains only the UKI of group `a`, and its `loader.conf`
 makes `nixos-a.efi` the default until Rugix records another one. Bundles
-never update systemd-boot or `loader.conf`. The bundle version is
-`system.image.version`, which the running system reports as `IMAGE_VERSION` in
-`/etc/os-release`.
+never update systemd-boot or `loader.conf`.
+
+Each bundle declares its version and the product that it is built for. The
+version is `system.image.version`, which the running system reports as
+`IMAGE_VERSION` in `/etc/os-release`. The product combines the system ID and
+the architecture, such as `appliance-x86_64`. Rugix Ctrl refuses system
+bundles for another product, so a bundle never installs on another variant
+of the appliance or on another architecture.
 
 Bundle payloads are split into content-defined chunks and deduplicated. The
 delta bundle from version 2 to version 3 instead carries binary patches
@@ -205,9 +210,9 @@ reboot; a product should add one.
 
 The demo appliance runs the test configuration, whose system ID is
 `appliance-demo` instead of `appliance`. The agent installs the bundle that is
-named for the system ID and the architecture, here
-`appliance-demo-x86_64.rugixb`, so production appliances never request a demo
-bundle. In a clone of this repository, build the bundles of the test
+named for the appliance's product, here `appliance-demo-x86_64.rugixb`.
+Production appliances never request a demo bundle and refuse one that reaches
+them anyway. In a clone of this repository, build the bundles of the test
 configuration:
 
 ```shell
@@ -285,8 +290,19 @@ To roll out a release to a fleet, let the devices follow a tag, such as
 ### Open Rugix Admin and the App Remotely
 
 The agent exports Rugix Admin as `rugix-admin` and, once the app runs, the app
-as `python-web-server`. On the device's page in Nexigon Hub, choose
-**Generate URL** and select one of them. The
+as `python-web-server`. To open the app, choose **Generate URL** on the
+device's page in Nexigon Hub and select `python-web-server`.
+
+Rugix Admin refuses requests for the host name of a generated URL. It accepts
+only `localhost`, IP addresses, and the host names in its `allowed-hosts`
+setting. Forward its port to your machine instead, with the device ID from the
+device's page:
+
+```shell
+nexigon-cli forward DEVICE_ID 7492:7492
+```
+
+Then open <http://localhost:7492>. The
 [Nexigon documentation](https://docs.nexigon.dev) describes releases,
 deployments, and remote access in detail.
 
@@ -298,7 +314,8 @@ nix flake check -L
 
 The checks are defined for x86-64 and AArch64 Linux, and `lifecycle` also
 needs KVM. CI runs them only on x86-64, so the AArch64 outputs are evaluated
-but neither built nor tested.
+but neither built nor tested. The checks use the test configuration, so CI
+also builds the production image and bundles.
 
 - `formatting` runs the formatters and linters of `nix fmt`.
 - `slot-selection` runs the initrd generator against synthetic EFI variables:
@@ -308,7 +325,9 @@ but neither built nor tested.
 - `lifecycle` boots the factory image through UEFI without test
   instrumentation. Without a default route, it installs, updates, and rolls
   back the app, the rollbacks through the Rugix Ctrl daemon as Rugix Admin
-  does. It then installs a full system update, falls back from an uncommitted
+  does. It checks the version and product of the system bundles and that the
+  appliance refuses a bundle for another product. It then installs a full
+  system update, falls back from an uncommitted
   trial boot, commits a second trial boot, and installs and commits the delta
   update. Finally, it boots an unknown entry, which stops in the initrd and
   reboots into the default group. Every installation verifies the bundle hash.
@@ -355,9 +374,8 @@ needs a native or remote builder of that architecture. On an Apple silicon Mac,
 the outputs are those of `aarch64-linux` and need a Linux builder, for example
 the `nix.linux-builder` of nix-darwin.
 
-Rugix Ctrl does not check the architecture of a bundle when it installs it.
-The Nexigon agent selects bundles by their asset names, but when you install a
-bundle by hand, use the one built for the device's architecture.
+The product of a system bundle includes the architecture, so Rugix Ctrl
+refuses a bundle built for another architecture.
 
 ## Customize the Appliance
 
@@ -392,8 +410,10 @@ upstream modules directly, as [`flake.nix`](flake.nix) does:
 `nexigon.nixosModules.nexigon-agent`, each with the overlay of its flake.
 Replace the QEMU guest profile with the configuration of your hardware, and
 build bundles with `rugix.lib.mkBundle` as
-[`appliance/releases.nix`](appliance/releases.nix) does. The A/B layout has
-three options:
+[`appliance/releases.nix`](appliance/releases.nix) does. A variant with
+another `system.image.id`, such as the test configuration, is another
+product, so its bundles and those of the production configuration do not
+install on each other's devices. The A/B layout has three options:
 
 | Option                             | Default | Purpose                                                      |
 | ---------------------------------- | ------- | ------------------------------------------------------------ |
@@ -421,7 +441,8 @@ three options:
   [`tests/lifecycle`](tests/lifecycle) is public and only the test image
   accepts it. The demo's system bundles contain it, so never install them on
   real devices. In Nexigon Hub, they have asset names that production
-  appliances never request.
+  appliances never request, and they are built for another product, so
+  production appliances refuse them.
 - Until the appliance is paired, the Nexigon provisioning endpoint listens on
   port 6947 of all IPv4 interfaces, and the firewall lets it through. Anyone
   who reaches it first can pair the appliance with their own Hub. A product

@@ -157,12 +157,12 @@ in
       slots = {
         system-a = {
           type = "block";
-          partition = 2;
+          device = "/dev/disk/by-partlabel/nix-store-a";
           immutable = true;
         };
         system-b = {
           type = "block";
-          partition = 3;
+          device = "/dev/disk/by-partlabel/nix-store-b";
           immutable = true;
         };
         boot-a = {

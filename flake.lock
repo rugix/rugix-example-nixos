@@ -108,17 +108,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797811452,
-        "narHash": "sha256-neTVs6mm96yNquUPXVA+LN5kxTqn2CI3BvemCiQnY5I=",
+        "lastModified": 1797846865,
+        "narHash": "sha256-6FnV4t6NLHRcrR0N0ISSNogOhylr2D0D+8wSvoinY4U=",
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "56e0a123d468f7b64f41a4d1344a65ef0683467d",
+        "rev": "a93685d1bfd999eda9c0835672dd4cd3bcc0c38c",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "56e0a123d468f7b64f41a4d1344a65ef0683467d",
+        "rev": "a93685d1bfd999eda9c0835672dd4cd3bcc0c38c",
         "type": "github"
       }
     },

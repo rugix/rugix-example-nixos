@@ -14,13 +14,16 @@ let
   mkUpdate =
     configuration:
     let
-      inherit (configuration.config.system.build) updatePayloads;
+      inherit (configuration.config) system services;
+      inherit (system.build) updatePayloads;
     in
     mkBundle {
       name = "update";
-      inherit (configuration.config.system.image) version;
+      # Also written into the bundle, for minimum-version checks on devices.
+      inherit (system.image) version;
       manifest = {
         update-type = "full";
+        products = [ services.rugix.ctrlSettings.product ];
         payloads = lib.mapAttrsToList (slot: _: {
           filename = slot;
           delivery = {

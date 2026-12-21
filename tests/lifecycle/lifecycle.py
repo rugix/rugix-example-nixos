@@ -12,7 +12,9 @@ def expect_system(active: str, default: str, version: str) -> None:
 
 
 def expect_provisioning_ready() -> None:
-    provisioning = server.wait_until_succeeds("curl -sf http://appliance:6947/", 120)
+    provisioning = server.wait_until_succeeds(
+        "curl -sf http://appliance:6947/", timeout=timedelta(minutes=2)
+    )
     t.assertEqual(json.loads(provisioning)["status"], "ready")
 
 
@@ -50,6 +52,17 @@ with subtest("App updates and rollbacks keep the app data"):
     expect_app("1.0.0", generation=1, start_count=3)
     activate_app(2)
     expect_app("2.0.0", generation=2, start_count=4)
+
+with subtest("System bundles declare their version and the appliance's product"):
+    for name, version in [("update-v2", "2"), ("update-v3-delta", "3")]:
+        header = bundle_header(name)
+        t.assertEqual(header.get("version"), version)
+        t.assertEqual(header.get("products"), [PRODUCT])
+
+with subtest("The appliance refuses a system bundle for another product"):
+    error = refuse_system_update("other-product")
+    t.assertIn(f"not built for the product {json.dumps(PRODUCT)}", error)
+    expect_system("a", "a", "1")
 
 with subtest("A system update that is not committed falls back to boot group a"):
     install_system_update("update-v2")

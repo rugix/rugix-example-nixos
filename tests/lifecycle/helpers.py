@@ -1,16 +1,18 @@
 """The test driver provides the `server` and `appliance` machines and `retry`.
 
-The Nix expression defines FACTORY_IMAGE, WEBROOT, and QEMU_IMG before this
-file. The server controls the appliance over SSH.
+The Nix expression defines FACTORY_IMAGE, WEBROOT, QEMU_IMG, and PRODUCT before
+this file. The server controls the appliance over SSH.
 """
 
 import json
 import shlex
 import subprocess
+from datetime import timedelta
 from pathlib import Path
 
 APP = "python-web-server"
 BOOT_ID_COMMAND = "cat /proc/sys/kernel/random/boot_id"
+INSTALL_TIMEOUT = timedelta(minutes=10)
 
 
 def start() -> None:
@@ -52,7 +54,7 @@ dmesg | tail -50
 """
 
 
-def run(command: str, timeout: int = 180) -> str:
+def run(command: str, timeout: timedelta = timedelta(minutes=3)) -> str:
     """Run a shell command on the appliance and return its output."""
     with server.nested(f"appliance must succeed: {command}"):
         status, output = server.execute(
@@ -61,17 +63,18 @@ def run(command: str, timeout: int = 180) -> str:
         # The driver runs the command under `timeout`, which exits with 124.
         if status == 124:
             _, diagnostics = server.execute(
-                f"ssh appliance {shlex.quote(DIAGNOSTICS_COMMAND)}", timeout=60
+                f"ssh appliance {shlex.quote(DIAGNOSTICS_COMMAND)}",
+                timeout=timedelta(minutes=1),
             )
             server.log(f"diagnostics:\n{diagnostics}")
-            raise RuntimeError(f"`{command}` did not finish within {timeout} seconds")
+            raise RuntimeError(f"`{command}` did not finish within {timeout}")
         if status != 0:
             server.log(f"output: {output}")
             raise RuntimeError(f"`{command}` failed with status {status}")
     return output
 
 
-def wait_until_succeeds(command: str, timeout: int = 120) -> str:
+def wait_until_succeeds(command: str, timeout: timedelta = timedelta(minutes=2)) -> str:
     """Retry a shell command on the appliance until it succeeds."""
     return server.wait_until_succeeds(
         f"ssh appliance {shlex.quote(command)}", timeout=timeout
@@ -95,7 +98,7 @@ def listen_addresses(port: int) -> set[str]:
 
 
 def wait_for_appliance() -> None:
-    wait_until_succeeds("true", timeout=300)
+    wait_until_succeeds("true", timeout=timedelta(minutes=5))
     run("systemctl is-system-running --wait")
 
 
@@ -124,7 +127,7 @@ def wait_for_reboot(previous_boot_id: str) -> None:
         status, output = server.execute(f"ssh appliance {BOOT_ID_COMMAND}")
         return status == 0 and output != previous_boot_id
 
-    retry(rebooted, timeout_seconds=300)
+    retry(rebooted, timeout=timedelta(minutes=5))
     wait_for_appliance()
 
 
@@ -148,13 +151,35 @@ def bundle_args(name: str) -> str:
     return f"--bundle-hash {bundle_hash} http://server.test/{name}.rugixb"
 
 
+def bundle_header(name: str) -> dict:
+    """Inspect the header of a bundle on the server."""
+    return json.loads(
+        run(f"rugix-ctrl bundle inspect --json http://server.test/{name}.rugixb")
+    )
+
+
 def install_system_update(name: str) -> None:
     """Install a system bundle into the spare boot group without rebooting."""
-    run(f"rugix-ctrl update install --reboot no {bundle_args(name)}", timeout=600)
+    run(
+        f"rugix-ctrl update install --reboot no {bundle_args(name)}",
+        timeout=INSTALL_TIMEOUT,
+    )
+
+
+def refuse_system_update(name: str) -> str:
+    """Try to install a system bundle that the appliance must refuse, and return
+    the error."""
+    command = f"rugix-ctrl update install --reboot no {bundle_args(name)}"
+    status, output = server.execute(
+        f"ssh appliance {shlex.quote(command)} 2>&1", timeout=INSTALL_TIMEOUT
+    )
+    if status == 0:
+        raise RuntimeError(f"`{command}` succeeded, but the appliance must refuse it")
+    return output
 
 
 def install_app(name: str) -> None:
-    run(f"rugix-ctrl apps install {bundle_args(name)}", timeout=600)
+    run(f"rugix-ctrl apps install {bundle_args(name)}", timeout=INSTALL_TIMEOUT)
 
 
 def rollback_app() -> None:

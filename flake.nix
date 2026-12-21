@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rugix = {
-      url = "github:rugix/rugix/56e0a123d468f7b64f41a4d1344a65ef0683467d";
+      url = "github:rugix/rugix/a93685d1bfd999eda9c0835672dd4cd3bcc0c38c";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     rugix-admin = {
@@ -110,6 +110,7 @@
             modules = [ ./tests/lifecycle/appliance.nix ];
           };
           lifecycle = pkgs.callPackage ./tests/lifecycle {
+            mkBundle = rugix.lib.mkBundle { inherit pkgs; };
             appliance = testAppliance;
             artifacts = artifacts system testAppliance;
           };

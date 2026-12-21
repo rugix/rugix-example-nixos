@@ -41,6 +41,10 @@ in
 
   services.rugix = {
     enable = true;
+    # Rugix Ctrl refuses system bundles that do not list this product, such as
+    # those of the demo or of another architecture. The releases and the
+    # Nexigon asset name take the product from here.
+    ctrlSettings.product = "${config.system.image.id}-${pkgs.stdenv.hostPlatform.parsed.cpu.name}";
     apps.dockerCompose.enable = true;
     daemon = {
       enable = true;
@@ -64,9 +68,9 @@ in
       integrations.rugix = {
         system-updates = {
           enabled = true;
-          # A release carries a bundle for each system variant and
-          # architecture, such as `appliance-x86_64.rugixb`.
-          asset = "${config.system.image.id}-${pkgs.stdenv.hostPlatform.parsed.cpu.name}.rugixb";
+          # A release carries a bundle for each product, such as
+          # `appliance-x86_64.rugixb`.
+          asset = "${config.services.rugix.ctrlSettings.product}.rugixb";
           use-bundle-hash = true;
         };
         apps = {
@@ -74,6 +78,8 @@ in
           use-bundle-hash = true;
         };
       };
+      # Rugix Admin refuses requests for the host name of a generated URL. Its
+      # export lets users forward its port with `nexigon-cli forward` instead.
       exports = [
         {
           protocol = "http";

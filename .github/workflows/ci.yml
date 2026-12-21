@@ -36,3 +36,8 @@ jobs:
 
       - name: Run checks
         run: nix flake check -L
+
+      # The checks build the test configuration. The delta bundle also builds
+      # both full bundles.
+      - name: Build the production artifacts
+        run: nix build -L --no-link .#image-v1 .#update-v3-delta

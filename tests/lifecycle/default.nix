@@ -5,14 +5,41 @@
   testers,
   linkFarm,
   writeShellApplication,
+  writeText,
   openssh,
   qemu-utils,
   systemd,
+  mkBundle,
   appliance,
   artifacts,
 }:
 let
+  # A system bundle that the appliance must refuse.
+  other-product = mkBundle {
+    name = "update";
+    version = "2";
+    manifest = {
+      update-type = "full";
+      products = [ "other-product" ];
+      payloads = [
+        {
+          filename = "boot";
+          delivery = {
+            type = "slot";
+            slot = "boot";
+          };
+          block-encoding = {
+            chunker = "casync-64";
+            deduplicate = true;
+          };
+        }
+      ];
+    };
+    payloads.boot = writeText "boot" "Not a UKI\n";
+  };
+
   bundles = {
+    other-product = "${other-product}/update.rugixb";
     python-web-app-v1 = "${artifacts.python-web-app-v1}/python-web-server.rugixb";
     python-web-app-v2 = "${artifacts.python-web-app-v2}/python-web-server.rugixb";
     update-v2 = "${artifacts.update-v2}/update.rugixb";
@@ -30,6 +57,7 @@ let
     FACTORY_IMAGE = "${artifacts.image-v1}/${artifacts.image-v1.filePath}"
     WEBROOT = "${webroot}"
     QEMU_IMG = "${lib.getExe' qemu-utils "qemu-img"}"
+    PRODUCT = "${appliance.config.services.rugix.ctrlSettings.product}"
   ''
   + builtins.readFile ./helpers.py;
 in
