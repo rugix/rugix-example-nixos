@@ -62,18 +62,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797812235,
-        "narHash": "sha256-W1WRM9ql84o9scqFgtOFxPhux11TNghSAkn9AtFqMxQ=",
-        "ref": "refs/heads/main",
-        "rev": "45b09b5ce707644884b92def00b81e3f1c997017",
-        "revCount": 221,
-        "type": "git",
-        "url": "https://github.com/nexigon/nexigon.git"
+        "lastModified": 1798018567,
+        "narHash": "sha256-sjWY369uoQ50mNgmIStyKvCzuJizZ+XisQS5P5SRSww=",
+        "owner": "nexigon",
+        "repo": "nexigon",
+        "rev": "c8882d8d2e7ba4532dcee3785e292fac1a0c758c",
+        "type": "github"
       },
       "original": {
-        "rev": "45b09b5ce707644884b92def00b81e3f1c997017",
-        "type": "git",
-        "url": "https://github.com/nexigon/nexigon.git"
+        "owner": "nexigon",
+        "repo": "nexigon",
+        "type": "github"
       }
     },
     "nixpkgs": {
@@ -108,17 +107,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1797846865,
+        "lastModified": 1798018795,
         "narHash": "sha256-6FnV4t6NLHRcrR0N0ISSNogOhylr2D0D+8wSvoinY4U=",
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "a93685d1bfd999eda9c0835672dd4cd3bcc0c38c",
+        "rev": "877770c7fa9d886bb66ed536359419f61bc43642",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "a93685d1bfd999eda9c0835672dd4cd3bcc0c38c",
+        "rev": "877770c7fa9d886bb66ed536359419f61bc43642",
         "type": "github"
       }
     },
@@ -133,17 +132,17 @@
         "sidex": "sidex"
       },
       "locked": {
-        "lastModified": 1797812554,
-        "narHash": "sha256-s1QV5Q/rcb2w5RydfMbeH/aU5HsTpmxcrxFWlF6lUxg=",
+        "lastModified": 1798019038,
+        "narHash": "sha256-y64JUUHophlWPIqiIqwTSnYHrfyD7Qs0I0waIJ8Kd+8=",
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "207df4a3259f28cb0cd0da869056328e818952ba",
+        "rev": "891c4bed631023c0ce5eb92d5f3dad95b3a82ef8",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "207df4a3259f28cb0cd0da869056328e818952ba",
+        "rev": "891c4bed631023c0ce5eb92d5f3dad95b3a82ef8",
         "type": "github"
       }
     },

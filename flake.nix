@@ -4,16 +4,16 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rugix = {
-      url = "github:rugix/rugix/a93685d1bfd999eda9c0835672dd4cd3bcc0c38c";
+      url = "github:rugix/rugix/877770c7fa9d886bb66ed536359419f61bc43642";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     rugix-admin = {
-      url = "github:rugix/rugix-admin/207df4a3259f28cb0cd0da869056328e818952ba";
+      url = "github:rugix/rugix-admin/891c4bed631023c0ce5eb92d5f3dad95b3a82ef8";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rugix.follows = "rugix";
     };
     nexigon = {
-      url = "git+https://github.com/nexigon/nexigon.git?rev=45b09b5ce707644884b92def00b81e3f1c997017";
+      url = "github:nexigon/nexigon";
       inputs.nixpkgs.follows = "nixpkgs";
     };
   };

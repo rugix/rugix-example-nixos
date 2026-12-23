@@ -289,8 +289,8 @@ To roll out a release to a fleet, let the devices follow a tag, such as
 
 ### Open Rugix Admin and the App Remotely
 
-The agent exports the app as `python-web-server`. Once the app runs, open it
-with the **python-web-server** button on the device's page in Nexigon Hub.
+The agent exports the app's port. Once the app runs, open it with the
+**Python Web Server** button on the device's page in Nexigon Hub.
 
 Rugix Admin refuses requests for the host names of Nexigon Hub's URLs. It
 accepts only `localhost`, IP addresses, and the host names in its

@@ -87,7 +87,8 @@ in
       exports = [
         {
           protocol = "http";
-          name = "python-web-server";
+          id = "python-web-server";
+          title = "Python Web Server";
           port = 8080;
         }
       ];
