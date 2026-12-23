@@ -4,11 +4,11 @@
   inputs = {
     nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
     rugix = {
-      url = "github:rugix/rugix/877770c7fa9d886bb66ed536359419f61bc43642";
+      url = "github:rugix/rugix";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     rugix-admin = {
-      url = "github:rugix/rugix-admin/891c4bed631023c0ce5eb92d5f3dad95b3a82ef8";
+      url = "github:rugix/rugix-admin";
       inputs.nixpkgs.follows = "nixpkgs";
       inputs.rugix.follows = "rugix";
     };

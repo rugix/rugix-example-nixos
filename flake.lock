@@ -107,17 +107,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1798018795,
+        "lastModified": 1798020925,
         "narHash": "sha256-6FnV4t6NLHRcrR0N0ISSNogOhylr2D0D+8wSvoinY4U=",
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "877770c7fa9d886bb66ed536359419f61bc43642",
+        "rev": "3424bffc22ddb17e582895234d2329e6334fb599",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "877770c7fa9d886bb66ed536359419f61bc43642",
         "type": "github"
       }
     },
@@ -132,17 +131,16 @@
         "sidex": "sidex"
       },
       "locked": {
-        "lastModified": 1798019038,
+        "lastModified": 1798021640,
         "narHash": "sha256-y64JUUHophlWPIqiIqwTSnYHrfyD7Qs0I0waIJ8Kd+8=",
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "891c4bed631023c0ce5eb92d5f3dad95b3a82ef8",
+        "rev": "f13b7d68af2f8d9fe45382a2331275800babcc6f",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "891c4bed631023c0ce5eb92d5f3dad95b3a82ef8",
         "type": "github"
       }
     },
