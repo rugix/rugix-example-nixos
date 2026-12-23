@@ -62,63 +62,41 @@
         ]
       },
       "locked": {
-        "lastModified": 1795361555,
-        "narHash": "sha256-PkvSEBZc2xoPNnisMR5YTY3J3wLUW9wE0TfrVAkptbI=",
-        "ref": "refs/tags/v0.7.0",
-        "rev": "c17a888122d33a2a4fae8ace83b02bc51b2083e3",
-        "revCount": 211,
-        "type": "git",
-        "url": "https://github.com/nexigon/nexigon.git"
+        "lastModified": 1798018567,
+        "narHash": "sha256-sjWY369uoQ50mNgmIStyKvCzuJizZ+XisQS5P5SRSww=",
+        "owner": "nexigon",
+        "repo": "nexigon",
+        "rev": "c8882d8d2e7ba4532dcee3785e292fac1a0c758c",
+        "type": "github"
       },
       "original": {
-        "ref": "refs/tags/v0.7.0",
-        "type": "git",
-        "url": "https://github.com/nexigon/nexigon.git"
+        "owner": "nexigon",
+        "repo": "nexigon",
+        "type": "github"
       }
     },
     "nixpkgs": {
       "locked": {
-        "lastModified": 1788584326,
-        "narHash": "sha256-Fd3OB8J9JhgliQwOKcqx4M672CInxi1I5VnwsaXeSQo=",
-        "owner": "nixos",
+        "lastModified": 1797719385,
+        "narHash": "sha256-UgwRsfGoNoMjKFOyAY/xWPsF2XcxUUAt54h///W4ceU=",
+        "owner": "NixOS",
         "repo": "nixpkgs",
-        "rev": "6713828a351efa628b025a1adf7f43cbf8597513",
+        "rev": "278fc0985ac9e8660f513971a9192699f0b63dd1",
         "type": "github"
       },
       "original": {
-        "owner": "nixos",
-        "ref": "nixos-26.05",
+        "owner": "NixOS",
+        "ref": "nixos-26.11",
         "repo": "nixpkgs",
         "type": "github"
       }
-    },
-    "python-web-app": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ],
-        "rugix": [
-          "rugix"
-        ]
-      },
-      "locked": {
-        "path": "./apps/python-web-server",
-        "type": "path"
-      },
-      "original": {
-        "path": "./apps/python-web-server",
-        "type": "path"
-      },
-      "parent": []
     },
     "root": {
       "inputs": {
         "nexigon": "nexigon",
         "nixpkgs": "nixpkgs",
-        "python-web-app": "python-web-app",
         "rugix": "rugix",
-        "rugix-admin": "rugix-admin",
-        "treefmt-nix": "treefmt-nix"
+        "rugix-admin": "rugix-admin"
       }
     },
     "rugix": {
@@ -129,17 +107,16 @@
         ]
       },
       "locked": {
-        "lastModified": 1788765871,
-        "narHash": "sha256-3U48Po/c5qIEhfWqKXdtNXxsExEXJMsLe1mvig6t0QM=",
+        "lastModified": 1798020925,
+        "narHash": "sha256-6FnV4t6NLHRcrR0N0ISSNogOhylr2D0D+8wSvoinY4U=",
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "e9c3a2677d9389c71209e792f7c6777a243275ff",
+        "rev": "3424bffc22ddb17e582895234d2329e6334fb599",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix",
-        "rev": "e9c3a2677d9389c71209e792f7c6777a243275ff",
         "type": "github"
       }
     },
@@ -154,17 +131,16 @@
         "sidex": "sidex"
       },
       "locked": {
-        "lastModified": 1788769002,
-        "narHash": "sha256-tX+8pusDmluFYvt75TgGeh/lF27tO/IMfGnvOYypyr8=",
+        "lastModified": 1798021640,
+        "narHash": "sha256-y64JUUHophlWPIqiIqwTSnYHrfyD7Qs0I0waIJ8Kd+8=",
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "1812c991153563cde8194c705ad75a013b02f55a",
+        "rev": "f13b7d68af2f8d9fe45382a2331275800babcc6f",
         "type": "github"
       },
       "original": {
         "owner": "rugix",
         "repo": "rugix-admin",
-        "rev": "1812c991153563cde8194c705ad75a013b02f55a",
         "type": "github"
       }
     },
@@ -177,17 +153,17 @@
         ]
       },
       "locked": {
-        "lastModified": 1778068558,
-        "narHash": "sha256-3EzJF9DF3IdzwQ5fjRAcz6OOTk0zS7ZPgSHDuCkQoMM=",
+        "lastModified": 1791956184,
+        "narHash": "sha256-KpecCZZpEaN08q/6fIVaiAi+AatSLZDIiiNXPGmxZPI=",
         "owner": "silitics",
         "repo": "sidex",
-        "rev": "53f5e11480ebf471ba37a97fa2a683be1e2bf235",
+        "rev": "76909d137a1d4baeea27d6c590c81442268d7577",
         "type": "github"
       },
       "original": {
         "owner": "silitics",
+        "ref": "v0.4.1",
         "repo": "sidex",
-        "rev": "53f5e11480ebf471ba37a97fa2a683be1e2bf235",
         "type": "github"
       }
     },
@@ -233,26 +209,6 @@
       "original": {
         "owner": "nix-systems",
         "repo": "default",
-        "type": "github"
-      }
-    },
-    "treefmt-nix": {
-      "inputs": {
-        "nixpkgs": [
-          "nixpkgs"
-        ]
-      },
-      "locked": {
-        "lastModified": 1786901030,
-        "narHash": "sha256-WSFCsDSE5ffgD2MqzkM2CYjeFiKhRF/dJUN8uedb6YE=",
-        "owner": "numtide",
-        "repo": "treefmt-nix",
-        "rev": "27b3b12a8e6375f28ebe122f07d230ca5459bbfa",
-        "type": "github"
-      },
-      "original": {
-        "owner": "numtide",
-        "repo": "treefmt-nix",
         "type": "github"
       }
     }

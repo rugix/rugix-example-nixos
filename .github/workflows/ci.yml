@@ -1,0 +1,43 @@
+name: CI
+
+on:
+  # Pull requests cover other branches, so that their pushes do not run twice.
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Ubuntu's AppArmor policy denies unprivileged user namespaces their
+      # capabilities, and the systemd-repart image builder needs one.
+      - name: Allow unprivileged user namespaces
+        run: sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+
+      # The action enables KVM on the runner, which the VM test needs.
+      - name: Install Nix
+        uses: cachix/install-nix-action@75c75c31ebece974e48ebc36b4ad125bd97bd97b # v31
+
+      - name: Evaluate all systems
+        run: nix flake check --all-systems --no-build
+
+      - name: Run checks
+        run: nix flake check -L
+
+      # The checks build the test configuration. The delta bundle also builds
+      # both full bundles.
+      - name: Build the production artifacts
+        run: nix build -L --no-link .#image-v1 .#update-v3-delta

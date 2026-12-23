@@ -1,0 +1,3 @@
+# NixOS modules group settings by concern, so a module may set keys under the
+# same attribute in several places.
+disabled = ["repeated_keys"]

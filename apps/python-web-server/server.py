@@ -1,51 +1,82 @@
-"""Serve the Rugix Apps example page and persist its container start count."""
-
+import html
+import json
 import os
-from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import tempfile
+from http import HTTPStatus
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-
-APP_VERSION = os.environ["APP_VERSION"]
+VERSION = os.environ["APP_VERSION"]
 DATA_DIR = Path("/data")
-RUN_AS_GID = 65532
-RUN_AS_UID = 65532
-WEB_ROOT = Path("/tmp/www")
+PORT = 8080
+# The conventional "nobody" user, which owns nothing in the container.
+UNPRIVILEGED_ID = 65534
 
 
-def increment_start_count() -> int:
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    count_path = DATA_DIR / "start-count"
+def count_start() -> int:
+    counter = DATA_DIR / "start-count"
     try:
-        count = int(count_path.read_text(encoding="utf-8"))
+        count = int(counter.read_text()) + 1
     except FileNotFoundError:
-        count = 0
-    next_count = count + 1
-    temporary_path = count_path.with_suffix(".new")
-    temporary_path.write_text(f"{next_count}\n", encoding="utf-8")
-    temporary_path.replace(count_path)
-    return next_count
-
-
-def render_page(start_count: int) -> None:
-    template = Path("/app/index.html").read_text(encoding="utf-8")
-    page = template.replace("@APP_VERSION@", APP_VERSION).replace(
-        "@START_COUNT@", str(start_count)
-    )
-    WEB_ROOT.mkdir(parents=True, exist_ok=True)
-    (WEB_ROOT / "index.html").write_text(page, encoding="utf-8")
+        count = 1
+    # Replacing the counter with a synced file keeps it intact on power loss.
+    with tempfile.NamedTemporaryFile("w", dir=DATA_DIR, delete=False) as file:
+        file.write(str(count))
+        file.flush()
+        os.fsync(file.fileno())
+    os.replace(file.name, counter)
+    directory_fd = os.open(DATA_DIR, os.O_RDONLY)
+    try:
+        os.fsync(directory_fd)
+    finally:
+        os.close(directory_fd)
+    return count
 
 
 def drop_privileges() -> None:
     os.setgroups([])
-    os.setgid(RUN_AS_GID)
-    os.setuid(RUN_AS_UID)
+    os.setgid(UNPRIVILEGED_ID)
+    os.setuid(UNPRIVILEGED_ID)
+
+
+def make_handler(start_count: int) -> type[BaseHTTPRequestHandler]:
+    status = {"version": VERSION, "startCount": start_count}
+    page = f"""<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>Python Web Server</title></head>
+<body>
+<h1>Python Web Server</h1>
+<p>Version {html.escape(VERSION)}, started {start_count} times.</p>
+</body>
+</html>
+"""
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_GET(self) -> None:
+            if self.path == "/":
+                self.respond("text/html; charset=utf-8", page)
+            elif self.path == "/status":
+                self.respond("application/json", json.dumps(status))
+            else:
+                self.send_error(HTTPStatus.NOT_FOUND)
+
+        def respond(self, content_type: str, body: str) -> None:
+            data = body.encode()
+            self.send_response(HTTPStatus.OK)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+    return Handler
 
 
 def main() -> None:
-    render_page(increment_start_count())
-    os.chdir(WEB_ROOT)
+    start_count = count_start()
     drop_privileges()
-    ThreadingHTTPServer(("0.0.0.0", 8080), SimpleHTTPRequestHandler).serve_forever()
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), make_handler(start_count))
+    print(f"Serving version {VERSION} on port {PORT}, start {start_count}.", flush=True)
+    server.serve_forever()
 
 
 if __name__ == "__main__":
